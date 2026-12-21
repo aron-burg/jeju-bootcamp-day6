@@ -523,7 +523,7 @@
         • 김녕 바닷가에서 옆 지역으로 가려면 모래사장으로 나와야 해요. 바다에서는 옆으로 나갈 수 없어요.<br>
         • 비가 오기 시작할 때 건천이나 바다 안에 있으면 위험해요! 비 오는 김녕 바다는 파도가 높아 못 들어가요.<br>
         • 김녕 해안도로는 🚦 초록불일 때 횡단보도로만 건너요. 무단횡단하면 바로 패배! (키우기에서 걸어서 건널 때는 두 번까지 경고와 -1,000점, 세 번째에 패배)<br>
-        • 중산간의 나무 🌳는 지나갈 수 없어요. 어느 나무엔 벌집 🐝이 숨어 있대요!<br>
+        • 중산간의 나무 🌳는 지나갈 수 없어요. 어느 나무엔 벌집 🐝이 숨어 있대요! 연습·재미·매운맛에서는 🍊 감귤나무를 누르거나 옆에서 <b>Z(ㅋ)</b>를 누르면 감귤을 따서 바로 체력이 10% 회복돼요 (한 그루에 한 번).<br>
         • 🧻 중산간에 누가 버린 <b>휴지조각 몬스터</b>가 돌아다녀요! 가까이 다가가 <b>X(ㅌ)</b> 키나 화면 아래 <b>공격 버튼</b>을 여러 번 눌러 주워요. 곁에 오래 있으면 휴지를 던져 ❤️ -5%<br>
         • 💰 지역마다 떨어져 있는 작은 <b>코인</b>을 <b>Z(ㅋ)</b>로 줍거나 눌러서 모아요. 어딘가에 숨은 <b>비밀 상점</b>에서 아이템으로 바꿀 수 있대요!<br>
         • 🏅 재미·매운맛은 게임이 끝나면 점수가 나와요! 수집품 100점, 🧥 등산복·☔ 비옷 200점, 🧻 몬스터 250점, 🛍️ 상점에서 산 물건 100점(자전거 제외), 퀴즈를 한 번에 맞히면 100점. 승리했을 때 체력이 34% 이상이면 +400점, 67% 이상이면 +800점! 🚸 무단횡단하면 -1,000점
@@ -538,6 +538,7 @@
         • 🌋 <b>E(ㄷ)</b> · 모든 모드: 한라산이 분출하는 모습을 보여 줘요. 다시 누르면 꺼져요. (보기만 바뀌어요)<br>
         • ⏰ <b>T(ㅅ)</b> · 키우기: 시계를 사지 않아도 둥근 시계를 볼 수 있어요. 보는 동안에도 시간은 계속 흘러서 시침이 움직여요(날씨·몬스터 조심!). T키를 다시 눌러야 닫혀요.<br>
         • 🌻 <b>M(ㅡ)</b> · 키우기: 바로 여름 1일째 낮이 돼요. 되돌릴 수 없어요.
+        • 🍁 <b>K(ㅏ)</b> · 키우기: 바로 가을 1일째 낮이 돼요. 되돌릴 수 없어요.
       </div>
       <button class="howto-btn" id="langBtn" data-noi18n>🌐 영어로 번역(ENG)</button>
     </div>
@@ -1277,7 +1278,7 @@ function jumpTick(dt) {
 
 /* ---------------- 지나갈 수 없는 장애물 (1스테이지 건물 · 3스테이지 나무) ---------------- */
 function obstacles() {
-  if (S.stage === 2) { const r = treeR(); return S.trees.map(t => ({ x: t.x, y: t.y, r })); }
+  if (S.stage === 2) { const r = treeR(); return midTrees().map(t => ({ x: t.x, y: t.y, r })); }   // 나무와 감귤나무
   if (S.stage === NAMWON || S.stage === YARD) { const r = treeR(); return stageTrees().map(({ t }) => ({ x: t.x, y: t.y, r })); }   // 남원읍 과수원·뒷마당 감귤나무
   if (S.stage === 0) { const r = bldR(); return S.buildings.map(b => ({ x: b.x, y: b.y, r })); }
   return [];
@@ -1336,20 +1337,20 @@ function placeSpots(n, box, score) {
 const pxDist = (a, b, W, H) => Math.hypot((a.x - b.x) * W / 100, (a.y - b.y) * H / 100);
 function minOf(arr) { return arr.length ? Math.min(...arr) : Infinity; }
 
-// 큰 나무 5그루를 수집물·출발점·오두막 문과 겹치지 않고, 나무 사이로 지나갈 틈이 있게 배치
+// 큰 나무 5그루(연습·재미·매운맛은 감귤나무 3그루를 더해 8그루)를 수집물·출발점·오두막 문과 겹치지 않고, 나무 사이로 지나갈 틈이 있게 배치
 function placeTrees() {
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
   const ws = WALLS[2];
   const avoid = [...S.stages[2].items, { x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []),
     ...ws.flatMap(w => w.stairs.flatMap(x => [{ x, y: w.y0 - WALL_GAP }, { x, y: w.y1 + WALL_GAP }]))];   // 등산로 앞을 막지 않게
-  const pick = () => placeSpots(5, () => ({ x0: 12, x1: 88, y0: 42, y1: 88 }), (p, out) => rpg() && p.x < 27 && p.y < 60 || nearSign(2, p, 8) ? -1e4 : Math.min(   // 키우기: 중산간 상점 둘레는 비움
+  const pick = () => placeSpots(rpg() ? 5 : 5 + CITRUS_N, () => ({ x0: 12, x1: 88, y0: 42, y1: 88 }), (p, out) => rpg() && p.x < 27 && p.y < 60 || nearSign(2, p, 8) ? -1e4 : Math.min(   // 키우기: 중산간 상점 둘레는 비움
    
     ...ws.map(w => (p.y < (w.y0 + w.y1) / 2 ? w.y0 - p.y : p.y - w.y1) * H / 100 - (R + 14)),   // 돌담과 나무 사이로 지나갈 틈
     minOf(avoid.map(q => pxDist(p, q, W, H) - (R + 30))),
     minOf(out.map(q => pxDist(p, q, W, H) - (2 * R + 50)))));
   let ts = pick();
-  // 키우기: 좁은 화면에서 나무가 수집물이나 계단 앞을 덮으면 다시 배치
-  for (let i = 0; rpg() && i < 30 && ts.some(p => avoid.some(q => pxDist(p, q, W, H) < R + 6)); i++) ts = pick();
+  // 좁은 화면에서 나무가 수집물이나 계단 앞을 덮으면 다시 배치 (키우기, 그리고 나무가 많은 연습·재미·매운맛)
+  for (let i = 0; i < 30 && ts.some(p => avoid.some(q => pxDist(p, q, W, H) < R + 6)); i++) ts = pick();
   return ts;
 }
 
@@ -1623,6 +1624,39 @@ function beeSwarm(tree, to = 1) {   // to: 벌떼에 쫓겨 가는 곳 (3스테�
   scene.appendChild(el);
   S.bees = { t: 0, el, to };
 }
+// 연습·재미·매운맛의 중산간 감귤나무 3그루: 한 번 따면 다시 열리지 않음. 가방에 넣지 않고 따자마자 먹어서 체력 회복 (체력 100%여도 딸 수 있음)
+// 딸 때 1% 확률로 숨어 있던 벌떼 → 3스테이지 벌집 나무처럼 해안가(김녕 바닷가)로. 양봉업자는 피해 없음
+const CITRUS_N = 3;
+function midTrees() { return [...S.trees, ...(S.citrus || [])]; }   // 중산간에서 지나갈 수 없는 나무 모두
+function clickCitrus(i) {
+  const t = S.citrus[i];
+  if (treeNear(t)) { pickCitrus(i); return; }
+  const p = besideTree(t);
+  if (p) setTarget(p.x, p.y, { action: () => pickCitrus(i) });
+}
+function pickCitrus(i) {
+  const t = S.citrus[i];
+  if (t.picked) { showBubble('🌳 이 나무의 감귤은 이미 땄어요', '이 나무에는 감귤이 다시 열리지 않아요.'); return; }
+  t.picked = true;
+  scene.querySelectorAll('.item.citrus')[i]?.classList.add('bare');
+  heal(TANGERINE.heal, `🍊 +${TANGERINE.heal}%`);
+  if (Math.random() < TANGERINE_BEE) {
+    if (S.job === 'beekeeper') { showBubble('🍊 감귤을 따다가 벌들을 만났어요', `체력이 ${TANGERINE.heal}% 회복됐어요.<br>🐝 양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!`); return; }
+    beeSwarm(t);
+    if (S.bees) return;   // 벌떼가 날기 시작함 (멘트는 벌떼가 다 날고 나서)
+  }
+  showBubble('🍊 감귤 하나를 따서 바로 먹었다!', `체력이 ${TANGERINE.heal}% 회복됐어요. 이 나무에는 감귤이 다시 열리지 않아요.`);
+}
+// Z(ㅋ) 키: 중산간에서 바로 옆 나무를 건드림. 감귤이 남은 감귤나무가 먼저, 없으면 가장 가까운 나무 (벌집일 수 있음)
+function touchMidTree() {
+  if (S.stage !== 2) return false;
+  const W = scene.clientWidth, H = scene.clientHeight, d = t => pxDist(t, S.char, W, H);
+  const c = (S.citrus || []).map((t, i) => ({ t, i })).filter(o => treeNear(o.t)).sort((a, b) => a.t.picked - b.t.picked || d(a.t) - d(b.t))[0];
+  const oak = nearOak();
+  if (c && (!c.t.picked || !oak || d(c.t) <= d(oak))) { pickCitrus(c.i); return true; }
+  if (oak) { touchOak(oak); return true; }
+  return false;
+}
 // 3스테이지 나무를 건드림 (누르거나, 나무 옆에서 Z(ㅋ)): 벌집 나무면 벌떼, 아니면 지나갈 수 없다는 알림
 function touchOak(t) { if (t.bee) beeSwarm(t); else showBubble('🌳 지나갈 수 없습니다', ''); }
 function nearOak() {   // 아이 바로 옆의 3스테이지 나무 (가장 가까운 것)
@@ -1786,7 +1820,9 @@ function startGame(dongIdx) {
   // 벌집 나무 번호는 매 게임 무작위로 고르되, 직전 게임과 같은 번호는 피함
   const bees = shuffle([0, 1, 2, 3, 4].filter(i => !lastBees.includes(i))).slice(0, 2);
   lastBees = bees;
-  S.trees = placeTrees().map((p, i) => ({ x: p.x, y: p.y, bee: bees.includes(i) }));
+  const spots = placeTrees();
+  S.trees = spots.slice(0, 5).map((p, i) => ({ x: p.x, y: p.y, bee: bees.includes(i) }));
+  S.citrus = spots.slice(5).map(p => ({ x: p.x, y: p.y, picked: false }));   // 연습·재미·매운맛: 중산간 감귤나무 3그루 (한 번 따면 다시 열리지 않음)
   S.buildings = placeBuildings();
   S.coinItems = STAGES.map((_, i) => placeCoins(i));
   S.orchard = ALL_FRUIT.map(() => 0);   // 남원읍(과 뒷마당) 감귤나무마다 감귤이 다시 열리는 시각(S.clock). 지나면 딸 수 있음
@@ -2474,7 +2510,7 @@ function stageTrees(s = S.stage) {   // 이 지역의 과일나무와 S.orchard 
 // 가방의 감귤: 상점에 없으므로 사고팔 수 없고 점수에도 들어가지 않음
 const TANGERINE = { id: 'tangerine', food: true, max: 30, unit: '개', icon: '🍊', name: '감귤', heal: 10, desc: '먹으면 체력 10% 회복' };
 function fruitRipe(i) { return S.clock >= (S.orchard[i] || 0); }   // 뒷마당 나무가 생기기 전의 여행 기억에는 자리가 없으므로 0으로 봄
-function showFruit() { scene.querySelectorAll('.item.fruit').forEach(el => el.classList.toggle('bare', !fruitRipe(+el.dataset.tree))); }   // 딴 나무에는 열매가 안 보임
+function showFruit() { scene.querySelectorAll('.item.fruit:not(.citrus)').forEach(el => el.classList.toggle('bare', !fruitRipe(+el.dataset.tree))); }   // 딴 나무에는 열매가 안 보임
 // 나무 옆의 설 수 있는 자리: 아이가 있는 쪽부터 찾음
 function besideTree(t) {
   const W = scene.clientWidth, H = scene.clientHeight, r = treeR() + 8;
@@ -4261,6 +4297,13 @@ function renderStage() {
       };
       scene.appendChild(el);
     });
+    (S.citrus || []).forEach((t, i) => {   // 연습·재미·매운맛: 감귤나무 (지나갈 수 없음, 딴 나무는 열매가 안 보임)
+      const el = document.createElement('div');
+      el.className = 'item tree fruit citrus' + (t.picked ? ' bare' : ''); el.innerHTML = leafyTree(i + 70, FRUIT_COLOR.orange, 5);
+      el.style.left = t.x + '%'; el.style.top = t.y + '%';
+      el.onclick = e => { e.stopPropagation(); if (S.running && !S.paused && !S.inQuiz) clickCitrus(i); };
+      scene.appendChild(el);
+    });
   }
 
   stageTrees(s).forEach(({ t, i }) => {   // 남원읍 과수원·뒷마당 감귤나무 (지나갈 수 없음)
@@ -4527,7 +4570,9 @@ document.addEventListener('keydown', e => {
     scene.classList.toggle('erupt', S.erupt);
     if (S.erupt) showBubble('쿠쿠쿵...무슨 소리지?', '');
   } else if (e.code === 'KeyM' && !e.repeat) {   // 숨은 키(ㅡ): 키우기에서 바로 여름 1일째 낮으로 (되돌릴 수 없음)
-    jumpToSummer();
+    jumpToSeason('summer');
+  } else if (e.code === 'KeyK' && !e.repeat) {   // 숨은 키(ㅏ): 키우기에서 바로 가을 1일째 낮으로 (되돌릴 수 없음)
+    jumpToSeason('autumn');
   } else if (e.code === 'KeyP' && !e.repeat) {   // 숨은 키(ㅔ): 모든 모드에서 코인 +100, 대신 점수 -1,000
     coinCheat();
   } else if (e.code === 'KeyV' && !e.repeat) {   // V(ㅍ) 두 번: 바로 퀴즈로
@@ -4600,7 +4645,7 @@ function pickUp() {
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
   else if (isMid(S.stage) && inCabinArea(S.char)) enterCabin(S.stage);   // 중산간 오두막 그림이나 문 앞: Z(ㅋ)로 오두막 안으로
-  else { const f = shopAtEntrance(), oak = nearOak(); if (f !== null) enterShop(f); else if (oak) touchOak(oak); }   // 상점 입구: Z(ㅋ)로 안으로 / 3스테이지 나무 옆: Z(ㅋ)로 건드림 (벌집이면 벌떼)
+  else { const f = shopAtEntrance(); if (f !== null) enterShop(f); else touchMidTree(); }   // 상점 입구: Z(ㅋ)로 안으로 / 3스테이지 나무 옆: Z(ㅋ)로 건드림 (벌집이면 벌떼, 감귤나무면 감귤 따기)
 }
 // Z(ㅋ) 키로 들어갈 수 있는 상점 입구: 문 앞이나 상점 건물 바로 옆이면 그 상점(enterShop에 넘길 값), 아니면 null
 // 연동 비밀 상점(연동 건물 모두) · 키우기의 아라동 고급 상점(아라동 건물 모두) · 제주시·서귀포 중산간 상점 · 서귀포 시내 비밀 상점(주황 지붕 집)
@@ -4825,7 +4870,7 @@ function placeCoins(s) {
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
   if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : SWITCH_AT);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
-  const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? S.trees.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
+  const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? midTrees().map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
     minOf(things.map(q => pxDist(p, q, W, H) - 38)),
     minOf(solid.map(q => pxDist(p, q, W, H) - (q.r + 20))),
@@ -4914,20 +4959,21 @@ function seasonTick() {
   if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();
   showBubble(`${se.icon} ${se.name}이 왔어요!`, SEASON_MSG[se.id] + '<br><small>상점은 낮과 저녁에만 열어요.</small>');
 }
-// 숨은 키 M(ㅡ): 시간을 여름 1일째 낮이 시작되는 때로 옮김. 시간은 앞으로만 감 (이번 해의 여름 1일째가 지났으면 다음 해의 여름)
-// 그 뒤로는 게임이 그대로 흘러가므로 원래 계절로 돌아가지 않음. 낮 길이·상점 시각 등은 시각만으로 정해지므로 바로 여름 규칙이 됨
-function jumpToSummer() {
+// 숨은 키 M(ㅡ)·K(ㅏ): 시간을 여름·가을 1일째 낮이 시작되는 때로 옮김. 시간은 앞으로만 감 (이번 해의 그 계절 1일째가 지났으면 다음 해)
+// 그 뒤로는 게임이 그대로 흘러가므로 원래 계절로 돌아가지 않음. 낮 길이·상점 시각 등은 시각만으로 정해지므로 바로 그 계절 규칙이 됨
+const SEASON_JUMP = { summer: [1, '벌써 이렇게 따뜻해진다고?'], autumn: [2, '어느새 바람이 선선해졌다고?'] };   // [계절 번호(봄 0부터), 치트키 멘트]
+function jumpToSeason(id) {
   if (!rpg() || !S.running) return;
-  const year = SEASON_DAYS * 4;
-  let d = Math.floor(dayIndex() / year) * year + SEASON_DAYS;   // 이번 해의 여름 1일째
+  const year = SEASON_DAYS * 4, [k, msg] = SEASON_JUMP[id];
+  let d = Math.floor(dayIndex() / year) * year + SEASON_DAYS * k;   // 이번 해의 그 계절 1일째
   if (d < dayIndex()) d += year;
   S.clock = d * DAY_CYCLE;
   S.nightWarned = false; S.shopWarned = false; S.shopShut = shopClosed();   // 밤·문 닫기 알림을 새 시각에 맞춤 (아침 알림·기부가 잘못 나오지 않게)
   S.seasonId = season().id;                                                     // 계절 알림 대신 치트키 멘트를 보여 줌
-  if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();                             // 나무 색을 여름(초록)으로
+  if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();                       // 나무 색·눈 덮인 바닥을 새 계절로
   if ($('#mapModal').classList.contains('show')) renderMap();
   updateHud();
-  showBubble('벌써 이렇게 따뜻해진다고?', `${season().icon} 여름 1일째 낮이 되었어요. ${SEASON_MSG.summer}`);
+  showBubble(msg, `${season().icon} ${season().name} 1일째 낮이 되었어요. ${SEASON_MSG[id]}`);
 }
 function shopTick() {
   seasonTick();
@@ -6024,7 +6070,7 @@ const I18N_BLOCKS = {
         • To go to the next area from Gimnyeong Beach, come out onto the sand first. You can't leave sideways from the sea.<br>
         • Being in a dry stream or the sea when rain starts is dangerous! When it rains, the waves at Gimnyeong are too high to go in.<br>
         • On the Gimnyeong coastal road, cross only at the crosswalk when the 🚦 light is green. Jaywalking means you lose right away! (In Grow mode, crossing on foot gives a warning and -1,000 points up to twice, and you lose on the third time.)<br>
-        • You can't walk through the trees 🌳 in the Highlands. They say a beehive 🐝 is hidden in some of them!<br>
+        • You can't walk through the trees 🌳 in the Highlands. They say a beehive 🐝 is hidden in some of them! In Practice, Fun and Spicy, tap a 🍊 tangerine tree or press <b>Z(ㅋ)</b> next to it to pick a tangerine and recover 10% health right away (once per tree).<br>
         • 🧻 <b>Tissue Scrap monsters</b> that someone littered roam the Highlands! Walk up close and press the <b>X(ㅌ)</b> key or the <b>Attack button</b> at the bottom of the screen several times to pick them up. Stay next to one too long and it throws tissue at you: ❤️ -5%<br>
         • 💰 Collect the little <b>coins</b> lying in every area with <b>Z(ㅋ)</b> or by tapping them. They say you can trade them for items at a <b>Secret Shop</b> hidden somewhere!<br>
         • 🏅 In Fun and Spicy, you get a score when the game ends! Collectibles 100 points, 🧥 Hiking Jacket · ☔ Raincoat 200 points, 🧻 monsters 250 points, 🛍️ items bought at a shop 100 points (except the Bike), and 100 points for answering the quiz on the first try. If you win with 34% HP or more, +400 points; with 67% or more, +800 points! 🚸 Jaywalking: -1,000 points
@@ -6038,6 +6084,7 @@ const I18N_BLOCKS = {
         • 🌋 <b>E(ㄷ)</b> · All modes: shows Hallasan erupting. Press again to turn it off. (It only changes the picture.)<br>
         • ⏰ <b>T(ㅅ)</b> · Grow mode: see the round clock even without buying a Watch. Time keeps flowing while you look, so the hand moves (watch out for weather and monsters!). Only the T key closes it.<br>
         • 🌻 <b>M(ㅡ)</b> · Grow mode: jump straight to Day 1 of Summer, during the Day. You can't undo it.
+        • 🍁 <b>K(ㅏ)</b> · Grow mode: jump straight to Day 1 of Autumn, during the Day. You can't undo it.
       `,
   memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the top left of the game screen. You can't save in <b>Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon</b>, or while <b>⏩ 2x speed</b> is on. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
 };
@@ -6348,6 +6395,8 @@ const I18N_EN = [
   ['<br><small>상점은 낮과 저녁에만 열어요.</small>', '<br><small>Shops are only open during the Day and Evening.</small>'],
   ['벌써 이렇게 따뜻해진다고?', 'It\'s getting warm already?'],
   ['{0} 여름 1일째 낮이 되었어요. {1}', '{0} It\'s Summer, Day 1 — daytime. {1}'],
+  ['어느새 바람이 선선해졌다고?', 'The breeze has turned cool already?'],
+  ['{0} 가을 1일째 낮이 되었어요. {1}', '{0} It\'s Autumn, Day 1 — daytime. {1}'],
   ['⏰ {0}초 뒤면 밤이에요!', '⏰ Night in {0} s!'],
   ['밤이 되면 모든 상점이 문을 닫아요.', 'All shops close at Night.'],
   ['<br>살 것이 있으면 서두르세요. 문을 닫으면 밖으로 나가게 돼요.', '<br>Hurry if you want to buy something. You\'ll be sent outside when it closes.'],
@@ -6422,6 +6471,10 @@ const I18N_EN = [
   ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
   ['🏠 남원읍 오두막', '🏠 Namwon Cabin'],
   ['🍊 감귤을 따다가 벌들을 만났어요', '🍊 You met some bees while picking a tangerine'],
+  ['이 나무에는 감귤이 다시 열리지 않아요.', 'No more tangerines will grow on this tree.'],
+  ['체력이 {0}% 회복됐어요.<br>🐝 양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!', 'You recovered {0}% health.<br>🐝 Bees are a beekeeper\'s friends. No harm done!'],
+  ['🍊 감귤 하나를 따서 바로 먹었다!', '🍊 You picked a tangerine and ate it right away!'],
+  ['체력이 {0}% 회복됐어요. 이 나무에는 감귤이 다시 열리지 않아요.', 'You recovered {0}% health. No more tangerines will grow on this tree.'],
   ['가방에 {0}개 있어요.<br>🐝 양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!', 'You have {0} in your bag.<br>🐝 Bees are a beekeeper\'s friends. No harm done!'],
   ['⏩ 2배속 켜짐', '⏩ 2x ON'],
   ['⏩ 2배속', '⏩ 2x speed'],
