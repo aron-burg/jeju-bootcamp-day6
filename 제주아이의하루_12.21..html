@@ -872,8 +872,15 @@ const BEDROOM = 17, LOFT = 18, YARD = 19;
 const ROOM_IN_L = { x: 9, y: 80 }, ROOM_IN_R = { x: 91, y: 80 };   // 옆 방에서 걸어 들어올 때 서는 자리 (왼쪽에서 오면 왼쪽, 오른쪽에서 오면 오른쪽)
 const BED_STAIRS = { x: 72, y: 72 }, LOFT_STAIRS = { x: 84, y: 78 };   // 침실 계단 아래, 2층 계단 구멍 앞
 const YARD_DOOR = { x: 21.3, y: 67 };   // 뒷마당에서 오두막으로 들어가는 뒷문 앞
-const SWITCH_AT = { x: 55.6, y: 70 };   // 라산이네 오두막 통창 오른쪽 전등 스위치 앞
+// 오두막마다 전등 스위치: x, y = 스위치 앞에 서는 자리, left = 스위치 그림의 왼쪽(%). 라산이네는 통창 오른쪽, 한씨네·남원읍은 출입문 오른쪽
+const SWITCHES = { 2: { x: 55.6, y: 70, left: 54.6 }, [SEO]: { x: 19.3, y: 70, left: 18.2 }, [NAMWON]: { x: 19.3, y: 70, left: 18.2 } };
+function switchAt(from = S.cabinFrom) { return SWITCHES[from]; }
+// 오두막 전등을 껐는지. 라산이네는 예전 여행 기억과 맞추려고 S.lightOff, 한씨네·남원읍은 S.lightOffAt[오두막이 있는 지역]
+function lightOffAt(from) { return from === 2 ? !!S.lightOff : !!(S.lightOffAt && S.lightOffAt[from]); }
+function curHouse() { return inRasanHouse() ? 2 : S.stage === CABIN ? S.cabinFrom : null; }   // 지금 있는 오두막 (전등이 닿는 곳). 뒷마당은 바깥
 const YARD_WALL_MSG = ['🚧 더 갈 수 없어요', '뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.'];
+const WARE_WALL_MSG = ['🚧 더 갈 수 없어요', '벽으로 막혀 있어요. 물류창고에서 나가려면 사다리를 이용하세요.'];   // 물류창고 사다리 쪽 끝 (보이지 않는 벽)
+const NAM_CABIN_WALL_MSG = ['🚧 더 갈 수 없어요', '벽으로 막혀 있어요. 남원읍 오두막에서 나가려면 문을 이용하세요.'];   // 남원읍 오두막 양쪽 끝 (보이지 않는 벽)
 function inCabinRooms(s = S.stage) { return s === CABIN || s === BEDROOM || s === LOFT; }   // 오두막 안 (밤에도 어둡지 않음. 단, 라산이네는 전등을 끄면 어두워짐)
 function inRasanHouse(s = S.stage) { return s === CABIN && S.cabinFrom === 2 || s === BEDROOM || s === LOFT; }   // 라산이네 오두막 전체 (스위치 하나로 전등이 켜지고 꺼짐)
 function cabinSide() { return S.cabinFrom === 2 ? BEDROOM : S.cabinFrom === SEO && rpg() ? YARD : 0; }   // 오두막 오른쪽 끝으로 가면 나오는 곳 (없으면 0: 밖으로 나감)
@@ -1811,7 +1818,7 @@ function startGame(dongIdx) {
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
-    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, lightOff: false, fast: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
+    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, lightOff: false, lightOffAt: {}, fast: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
@@ -2089,7 +2096,7 @@ function artPasture() {
   let stones = '';
   for (let i = 0; i < 46; i++) { const v = prand(sd + i + 2400), y = 69 + v * 30, c = 70 - v * v * 21; stones += `<ellipse cx="${n1(W * (c + (prand(sd + i + 2500) - .5) * (9 + v * 7)) / 100)}" cy="${n1(H * y / 100)}" rx="${n1(1.2 + prand(sd + i + 2600) * 2.2)}" ry="${n1(.8 + prand(sd + i + 2700))}" fill="${i % 2 ? '#8d7a5b' : '#d9caa6'}" opacity=".75"/>`; }
   // 라산이네 오두막(제주시 중산간)의 전등을 끄고 나왔으면 마구간 창문에 불이 켜지지 않음
-  cityLights = !seo && S.lightOff ? '' : [.135, .84].map(k => `<rect x="${n1(bx + bw * (k - .02))}" y="${n1(by + bh * .62)}" width="${n1(bw * .15)}" height="${n1(bh * .17)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<ellipse cx="${n1(bx + bw / 2)}" cy="${n1(by + bh * .75)}" rx="${n1(bw * .75)}" ry="${n1(bh * .75)}" fill="url(#lamp)"/>`;   // 밤에는 상점이 닫히므로 마구간에만 불빛
+  cityLights = lightOffAt(seo ? SEO : 2) ? '' : [.135, .84].map(k => `<rect x="${n1(bx + bw * (k - .02))}" y="${n1(by + bh * .62)}" width="${n1(bw * .15)}" height="${n1(bh * .17)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<ellipse cx="${n1(bx + bw / 2)}" cy="${n1(by + bh * .75)}" rx="${n1(bw * .75)}" ry="${n1(bh * .75)}" fill="url(#lamp)"/>`;   // 밤에는 상점이 닫히므로 마구간에만 불빛
   return `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
     <linearGradient id="pmead" x2="0" y2="1"><stop offset="0" stop-color="#a9bf63"/><stop offset=".25" stop-color="#92b04f"/><stop offset=".6" stop-color="#7ba044"/><stop offset="1" stop-color="#5f8936"/></linearGradient>
     <linearGradient id="pnear" x2="0" y2="1"><stop offset="0" stop-color="#b6c86f"/><stop offset="1" stop-color="#8fae50"/></linearGradient>
@@ -3077,7 +3084,7 @@ function artOrchard() {
   const basket = (x, y) => `<g transform="translate(${n1(X(x))} ${n1(Y(y))}) scale(${k.toFixed(2)})"><ellipse cx="0" cy="1" rx="13" ry="2.5" fill="#1c2e12" opacity=".4"/>${[-6, -1, 4, 7, -3, 2].map((a, i) => `<circle cx="${a}" cy="${i > 3 ? -13.500 : -11}" r="3.3" fill="#f28a1c"/>`).join('')}<path d="M-11 -10 H11 L8 0 H-8 Z" fill="#b58a50"/><path d="M-10 -7 H10 M-9.500 -4 H9.500 M-6 -10 L-4 0 M0 -10 V0 M6 -10 L4 0" stroke="#7a5626" stroke-width="1"/><path d="M-9 -11 Q0 -27 9 -11" stroke="#8a6434" stroke-width="1.6" fill="none"/></g>`;
   // 서리를 막는 바람개비(방상팬)
   const fan = x => `<g transform="translate(${n1(X(x))} ${n1(Y(42.5))}) scale(${u.toFixed(2)})"><path d="M-1.500 0 L-1 -74 H1 L1.500 0 Z" fill="#c9ced0" stroke="#7f878b" stroke-width=".6"/><rect x="-3" y="-78" width="12" height="6" rx="2" fill="#e8ecee" stroke="#7f878b" stroke-width=".6"/><g transform="translate(-4 -75)"><g class="mill">${[0, 120, 240].map(a => `<path d="M0 0 Q4 -8 1 -17 Q-3 -9 0 0 Z" transform="rotate(${a})" fill="#f6f8f8" stroke="#7f878b" stroke-width=".5"/>`).join('')}</g></g></g>`;
-  cityLights = [.1, .78].map(q => `<rect x="${n1(ax + aw * q)}" y="${n1(ay - ah * .7)}" width="${n1(aw * .14)}" height="${n1(ah * .3)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<circle cx="${n1(ax + aw * .53)}" cy="${n1(ay - ah * .84)}" r="2.2" fill="#fff3cf"/><ellipse cx="${n1(ax + aw * .53)}" cy="${n1(ay - ah * .4)}" rx="${n1(aw * .85)}" ry="${n1(ah * 1.5)}" fill="url(#lamp)"/>`;
+  cityLights = lightOffAt(NAMWON) ? '' : [.1, .78].map(q => `<rect x="${n1(ax + aw * q)}" y="${n1(ay - ah * .7)}" width="${n1(aw * .14)}" height="${n1(ah * .3)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<circle cx="${n1(ax + aw * .53)}" cy="${n1(ay - ah * .84)}" r="2.2" fill="#fff3cf"/><ellipse cx="${n1(ax + aw * .53)}" cy="${n1(ay - ah * .4)}" rx="${n1(aw * .85)}" ry="${n1(ah * 1.5)}" fill="url(#lamp)"/>`;
   return `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
     <radialGradient id="ocloud" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".65" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="ofar" x2="0" y2="1"><stop offset="0" stop-color="#7c9cb0"/><stop offset="1" stop-color="#a9c2bd"/></linearGradient>
@@ -3736,9 +3743,9 @@ function artNamwonCabin() {
     <rect x="312" y="270" width="206" height="11" rx="2" fill="#6b482c"/>
     <!-- 들보에 매단 전등 -->
     <line x1="700" y1="30" x2="700" y2="128" stroke="#222" stroke-width="3"/>
-    <ellipse cx="700" cy="190" rx="95" ry="70" fill="url(#ncglow)"/>
+    <ellipse class="lamp-glow" cx="700" cy="190" rx="95" ry="70" fill="url(#ncglow)"/>
     <path d="M672 156 Q672 128 700 128 Q728 128 728 156 Z" fill="#26282b"/>
-    <ellipse cx="700" cy="156" rx="28" ry="5" fill="#ffe7a8"/>
+    <ellipse class="lamp-bulb" cx="700" cy="156" rx="28" ry="5" fill="#ffe7a8"/>
     <!-- 감귤 상자 2개 -->
     ${crate(615, 352)}${crate(800, 352)}
   </svg>`;
@@ -3781,11 +3788,11 @@ function artCabin() {
     <line x1="600" y1="254" x2="742" y2="254" stroke="#4e3018" stroke-width="7"/>
     <rect x="593" y="318" width="156" height="10" rx="2" fill="#6b3f1e"/>
     <!-- 세련된 벽 전등 (출입문과 창문 사이): 황동 받침과 검은 팔, 검은 갓, 따뜻한 불빛 -->
-    <ellipse cx="236" cy="222" rx="70" ry="54" fill="url(#hcglow)"/>
+    <ellipse class="lamp-glow" cx="236" cy="222" rx="70" ry="54" fill="url(#hcglow)"/>
     <rect x="203" y="130" width="14" height="30" rx="4" fill="#c9a86a"/>
     <path d="M210 145 H236 V168" stroke="#222" stroke-width="4" fill="none" stroke-linecap="round"/>
     <path d="M214 196 Q214 168 236 168 Q258 168 258 196 Z" fill="#26282b"/>
-    <ellipse cx="236" cy="196" rx="22" ry="4" fill="#ffe7a8"/>
+    <ellipse class="lamp-bulb" cx="236" cy="196" rx="22" ry="4" fill="#ffe7a8"/>
     <!-- 벽 선반과 옷걸이 -->
     <rect x="560" y="150" width="140" height="10" fill="#4e3018"/>
     <circle cx="590" cy="138" r="12" fill="#e9d8b4"/><rect x="620" y="122" width="22" height="28" rx="4" fill="#c0392b"/>
@@ -3943,6 +3950,7 @@ function artLoft() {
 }
 // 5-4 한씨네 오두막 뒷마당 (키우기): 왼쪽은 오두막 바깥벽(통나무벽·돌 굴뚝·뒷문·창문·장작), 오른쪽은 돌담 아래 텃밭. 위쪽은 하늘이 보이도록 비워 둠
 function artYard() {
+  const off = lightOffAt(SEO);   // 한씨네 오두막 전등을 끄면 뒷마당에서 보이는 창문도 어두움
   const R = i => prand(i + 39000);
   let logs = '';   // 통나무 벽: 안쪽 판자와 같은 색
   for (let y = 70; y < 440; y += 34) logs += `<rect x="0" y="${y}" width="372" height="32" rx="15" fill="${((y - 70) / 34) % 2 ? '#9c6a3c' : '#a87545'}"/><circle cx="366" cy="${y + 16}" r="15" fill="#c79361" stroke="#7a4f2a" stroke-width="3"/><circle cx="366" cy="${y + 16}" r="6" fill="none" stroke="#9c6a3c" stroke-width="2"/>`;
@@ -3996,8 +4004,8 @@ function artYard() {
     <path d="M0 40 H404 L372 84 H0 Z" fill="#5a3418"/><path d="M0 84 H372" stroke="#3b210e" stroke-width="6"/>${snowyGround() ? snowCap(-6, 408, 41, 11, j => R(j + 900)) : ''}
     ${logs}
     ${stones}<rect x="240" y="0" width="90" height="8" fill="#6f7175"/>
-    <rect x="34" y="140" width="130" height="104" rx="6" fill="#ffe7a8" stroke="#4e3018" stroke-width="10"/>
-    <ellipse cx="99" cy="192" rx="80" ry="64" fill="url(#ydglow)"/>
+    <rect x="34" y="140" width="130" height="104" rx="6" fill="${off ? '#3f4c58' : '#ffe7a8'}" stroke="#4e3018" stroke-width="10"/>${off ? '<path d="M44 150 L80 150 L44 186 Z" fill="#8fa3b5" opacity=".35"/>' : ''}
+    ${off ? '' : '<ellipse cx="99" cy="192" rx="80" ry="64" fill="url(#ydglow)"/>'}
     <path d="M99 140 V244 M34 192 H164" stroke="#4e3018" stroke-width="7"/><rect x="26" y="244" width="146" height="10" rx="2" fill="#6b3f1e"/>${snowyGround() ? snowCap(24, 174, 245, 6, j => R(j + 960)) : ''}
     <rect x="182" y="226" width="62" height="214" rx="5" fill="#5a3418" stroke="#3b210e" stroke-width="6"/>
     <path d="M202 230 V436 M222 230 V436" stroke="#4a2a12" stroke-width="3"/><circle cx="232" cy="336" r="5" fill="#e3b04b"/>
@@ -4378,9 +4386,9 @@ function renderStage() {
   const ch = document.createElement('div'); ch.className = 'char'; ch.textContent = '🧒'; scene.appendChild(ch);
   const night = document.createElement('div'); night.className = 'night'; scene.appendChild(night);
   let sw = null;   // 라산이네 오두막 통창 오른쪽 전등 스위치: 밤 어둠 위에 두어 불을 꺼도 찾을 수 있음
-  if (s === CABIN && S.cabinFrom === 2) {
-    sw = document.createElement('div'); sw.className = 'light-switch' + (S.lightOff ? ' off' : ''); sw.title = '전등 스위치'; sw.innerHTML = '<i></i>';
-    sw.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearSwitch()) toggleLight(); else setTarget(SWITCH_AT.x, SWITCH_AT.y, { action: toggleLight }); };
+  if (s === CABIN && switchAt()) {   // 라산이네·한씨네·남원읍 오두막
+    sw = document.createElement('div'); sw.className = 'light-switch' + (lightOffAt(S.cabinFrom) ? ' off' : ''); sw.title = '전등 스위치'; sw.innerHTML = '<i></i>'; sw.style.left = switchAt().left + '%';
+    sw.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearSwitch()) toggleLight(); else setTarget(switchAt().x, switchAt().y, { action: toggleLight }); };
     scene.appendChild(sw);
   }
   if (cloudy) { const gloom = document.createElement('div'); gloom.className = 'gloom'; scene.appendChild(gloom); }
@@ -4439,13 +4447,16 @@ function paintSun(p, moon) {
 // (키우기가 아닌 난이도에는 아침이 없어서, 하늘이 노을빛이 되는 때부터 밤 전까지를 저녁으로 봄)
 const LIGHT_OFF_DARK = { '밤': 0.8, '저녁': 0.35, '아침': 0.35, '낮': 0 };
 function lightOffDark(p) { return LIGHT_OFF_DARK[rpg() ? dayPart().name : isNight() ? '밤' : p >= 0.55 ? '저녁' : '낮']; }
-function nearSwitch() { return S.stage === CABIN && S.cabinFrom === 2 && Math.abs(S.char.x - SWITCH_AT.x) <= 4 && Math.abs(S.char.y - SWITCH_AT.y) <= 12; }
+function nearSwitch() { const w = S.stage === CABIN && switchAt(); return !!w && Math.abs(S.char.x - w.x) <= 4 && Math.abs(S.char.y - w.y) <= 12; }
 function toggleLight() {
-  if (!S.running || S.stage !== CABIN || S.cabinFrom !== 2) return;
-  S.lightOff = !S.lightOff;
-  if (els.sw) els.sw.classList.toggle('off', S.lightOff);
+  const from = S.cabinFrom;
+  if (!S.running || S.stage !== CABIN || !switchAt(from)) return;
+  const off = !lightOffAt(from);
+  if (from === 2) S.lightOff = off; else S.lightOffAt = { ...(S.lightOffAt || {}), [from]: off };
+  if (els.sw) els.sw.classList.toggle('off', off);
   updateSky();
-  if (S.lightOff) showBubble('🌑 전등을 껐어요', '밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>창문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>');
+  if (off) showBubble('🌑 전등을 껐어요', from === 2 ? '밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>창문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>'
+    : '밤에는 오두막 안이 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>');
   else showBubble('💡 전등을 켰어요', '오두막이 다시 환해졌어요.');
 }
 function updateSky() {
@@ -4474,7 +4485,7 @@ function updateSky() {
   scene.style.setProperty('--win-sky', col);
   scene.style.setProperty('--win-dark', dark.toFixed(3));
   paintSun(p, moon);
-  const off = S.lightOff && inRasanHouse();   // 라산이네 오두막 전등을 끄면 시간대에 따라 어두워짐
+  const house = curHouse(), off = house != null && lightOffAt(house);   // 오두막 전등을 끄면 시간대에 따라 어두워짐 (라산이네는 침실·2층까지)
   scene.classList.toggle('lights-off', off);
   els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : dark.toFixed(3);
   if (els.stars) els.stars.style.opacity = cabin ? 0 : starry;
@@ -4910,7 +4921,7 @@ function placeCoins(s) {
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
-  if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : SWITCH_AT);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
+  if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : switchAt() || ROOM_IN_R);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
   const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? midTrees().map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
     minOf(things.map(q => pxDist(p, q, W, H) - 38)),
@@ -5521,12 +5532,12 @@ function settleWeather() {
 
 function navMove(dir) {
   if (!S.running || S.paused || S.inQuiz) return;
-  if (S.stage === CABIN) { if (dir > 0 && cabinSide()) goRoom(cabinSide(), ROOM_IN_L); else exitCabin(); return; }   // 오두막: 오른쪽 끝 = 침실(라산이네)·뒷마당(키우기의 한씨네), 그 밖은 밖으로
+  if (S.stage === CABIN) { if (S.cabinFrom === NAMWON) blockedBubble(...NAM_CABIN_WALL_MSG); else if (dir > 0 && cabinSide()) goRoom(cabinSide(), ROOM_IN_L); else exitCabin(); return; }   // 오두막: 오른쪽 끝 = 침실(라산이네)·뒷마당(키우기의 한씨네), 그 밖은 밖으로. 남원읍 오두막은 양쪽 끝이 보이지 않는 벽 (문으로만 나감)
   if (S.stage === BEDROOM) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else goStairs(1); return; }   // 침실: 왼쪽 끝 = 거실, 오른쪽 끝(계단) = 2층
   if (S.stage === LOFT) { if (dir > 0) goStairs(-1); return; }   // 2층: 오른쪽 끝(계단 구멍) = 침실, 왼쪽 끝은 벽
   if (S.stage === YARD) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else blockedBubble(...YARD_WALL_MSG); return; }   // 뒷마당: 왼쪽 끝 = 오두막, 오른쪽 끝은 투명한 벽
   if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
-  if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else exitWare(); return; }   // 물류창고: 사다리 쪽 버튼 = 중산간 상점, 굴 쪽 버튼 = 제주물류터널
+  if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else blockedBubble(...WARE_WALL_MSG); return; }   // 물류창고: 굴 쪽 = 제주물류터널, 사다리 쪽 끝은 보이지 않는 벽 (사다리로만 나감)
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
   if (S.stage === GDJ) { exitGwandeok(); return; }   // 관덕정: 어느 버튼이든 우리 동네로
   if (S.stage === SEA2) { if (dir < 0) exitSea(); else goDeep(); return; }   // 바다 속: 이전 = 김녕 바닷가, 다음 = 심해 협곡
@@ -5750,6 +5761,7 @@ function updateHud() {
   if (coldDmg()) ic += `<span title="추위: 30초마다 -${coldDmg()}%">❄️</span>`;
   if (S.stage === SEA2 && !seaFree()) ic += `<span title="바다 속: ${DIVE_EVERY}초마다 -${DIVE_DMG}%">💦</span>`;
   if (S.stage === DEEP && !seaFree()) ic += `<span title="심해 수압: ${DEEP_EVERY}초마다 -${DIVE_DMG}%">💦💢</span>`;
+  if ((S.stage === WARE || S.stage === TUNNEL) && S.hp > WARE_SAFE_HP) ic += `<span title="어둠: 30초마다 -${WARE_DARK.join('% 또는 -')}% (체력 ${WARE_SAFE_HP}%까지만)">🌑</span>`;   // 물류창고·제주물류터널: 어둠 피해 중
   if (rainHurts()) ic += snowing() ? `<span title="눈보라: 30초마다 -${rainDmg()}%">🌨️</span>` : `<span title="비바람: 30초마다 -${rainDmg()}%">🌧️</span>`;
   if (isNight() && coldDmg()) ic += '<span title="밤이라 추위 2배">🌙</span>';
   if (rainHeals()) ic += `<span title="우산 제작자: 비 오면 30초마다 +${rainHeal()}%">🌂</span>`;
@@ -6544,6 +6556,9 @@ const I18N_EN = [
   ['🌑 전등을 껐어요', '🌑 Lights off'],
   ['💡 전등을 켰어요', '💡 Lights on'],
   ['밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>창문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>', 'At night the whole cabin (bedroom and loft too) gets very dark, and a little dark in the morning and evening. Daytime stays the same.<br><small>Tap the switch by the window again, or press Z(ㅋ) in front of it, to turn the lights on</small>'],
+  ['밤에는 오두막 안이 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>', 'At night the cabin gets very dark inside, and a little dark in the morning and evening. Daytime stays the same.<br><small>Tap the switch by the door again, or press Z(ㅋ) in front of it, to turn it back on</small>'],
+  ['벽으로 막혀 있어요. 물류창고에서 나가려면 사다리를 이용하세요.', 'A wall blocks the way. Use the ladder to leave the warehouse.'],
+  ['벽으로 막혀 있어요. 남원읍 오두막에서 나가려면 문을 이용하세요.', 'A wall blocks the way. Use the door to leave the Namwon cabin.'],
   ['오두막이 다시 환해졌어요.', 'The cabin is bright again.'],
   ['돌창고', 'Stone Storehouse'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
