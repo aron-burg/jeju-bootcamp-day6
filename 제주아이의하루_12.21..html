@@ -69,6 +69,18 @@
   .season-bar i.now { opacity:1; }
   .season-bar b { position:absolute; top:-1px; width:4px; height:12px; margin-left:-2px; background:#fff; border:1px solid #333; border-radius:2px; }
   .right-hud { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+  /* 키우기: 음식 퀵슬롯. 두 번 누르면(더블클릭) 묻지 않고 바로 먹음 */
+  .quick { display:flex; align-items:center; justify-content:center; gap:6px; margin:0 0 8px; }
+  .quick[hidden] { display:none; }
+  .quick-label { font-size:12px; font-weight:800; color:var(--muted); white-space:nowrap; }
+  .quick-slot { position:relative; width:46px; height:40px; border-radius:10px; background:#fff; border:2px solid #f0dcc0; box-shadow:0 1px 3px rgba(0,0,0,.15);
+                font-size:23px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  .quick-slot:hover { border-color:var(--accent); }
+  .quick-slot b { position:absolute; right:3px; bottom:1px; font-size:11px; font-weight:800; color:#5a3b10; text-shadow:0 0 2px #fff, 0 0 2px #fff; }
+  .quick-slot.off { opacity:.38; cursor:default; }
+  .quick-slot.off:hover { border-color:#f0dcc0; }
+  .quick-slot.eat { animation:quickEat .35s ease-out; }
+  @keyframes quickEat { 0%{transform:scale(1)} 40%{transform:scale(1.2)} 100%{transform:scale(1)} }
   .right-hud button { padding:8px 10px; font-size:14px; }
   @media (max-width:640px) {
     .hud { grid-template-columns:1fr auto; grid-template-areas:"btns btns" "hp timer" "prog prog" "season season"; gap:6px; }
@@ -525,6 +537,7 @@
         <button id="quitBtn">🚪 관광 끝내기</button>
       </div>
     </div>
+    <div class="quick" id="quickSlots" hidden></div><!-- 키우기: 음식 퀵슬롯 (두 번 누르면 바로 먹음) -->
     <div class="scene" id="scene"></div>
     <div class="nav">
       <button id="prevBtn">◀ 이전으로</button>
@@ -1869,6 +1882,30 @@ function artWalls(stage) {
     return g;
   });
   return `<svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">${out.join('')}</svg>`;
+}
+
+// 성판악·붉은오름(한라산) 3층 양 끝의 현무암 돌담: 3층에서는 옆 지역으로 걸어 나갈 수 없음 (규칙은 inTopFloor·walk·navMove)
+const TOP_WALL_X = 5.5;   // 돌담 폭 (화면 너비 %). 3층에서는 TOP_WALL_X + 1.5 ~ 100 - (TOP_WALL_X + 1.5) 안쪽만 걸을 수 있음
+const TOP_WALL_MSG = ['🪨 돌담에 막혔어요', '3층에서는 옆 지역으로 갈 수 없어요.<br>계단 등산로로 내려가서 이동하세요.'];
+function inTopFloor(y) { return isHalla(S.stage) && y < WALLS[3][0].y0; }
+function artTopWalls() {
+  const y0 = 31 * 7.2, y1 = WALLS[3][0].y0 * 7.2 + 6, ww = TOP_WALL_X * 10, f = v => +v.toFixed(1);
+  const wall = (x0, sd) => {
+    let g = `<rect x="${x0 - 2}" y="${y0}" width="${ww + 4}" height="${f(y1 - y0)}" fill="#2a2c2f"/>`;
+    const rows = 7, rh = (y1 - y0) / rows;
+    for (let r = 0; r < rows; r++) for (let i = 0, x = x0 - 6 + (r % 2) * 9; x < x0 + ww; i++) {   // 모서리가 제각각인 둥근 돌: 윗면은 밝고 아래는 그늘, 작은 구멍
+      const n = sd + r * 40 + i, sw = 16 + prand(n) * 14, y = y0 + r * rh + prand(n + 7) * 2 - 1, b = y + rh, e = x + sw - 1.2;
+      g += `<path d="M${f(x + 1)} ${f(y + 4)} Q${f(x + 2)} ${f(y + 1)} ${f(x + 5)} ${f(y)} L${f(e - 5)} ${f(y + prand(n + 3) * 2)} Q${f(e)} ${f(y + 1)} ${f(e)} ${f(y + 5)} L${f(e)} ${f(b - 4)} Q${f(e - 2)} ${f(b)} ${f(e - 6)} ${f(b)} L${f(x + 5)} ${f(b)} Q${f(x)} ${f(b - 1)} ${f(x + 1)} ${f(b - 5)} Z" fill="${['#62635f', '#4b4c4b', '#75746d', '#57564f', '#3f4143'][Math.floor(prand(n + 31) * 5)]}"/>` +
+        `<path d="M${f(x + 4)} ${f(y + 3)} Q${f(x + sw * .4)} ${f(y + .5)} ${f(e - 5)} ${f(y + 2.5)}" stroke="#c9c6b8" stroke-width="1.6" fill="none" opacity=".38"/><path d="M${f(x + 4)} ${f(b - 1.5)} H${f(e - 4)}" stroke="#131416" stroke-width="2" opacity=".45"/>` +
+        `<circle cx="${f(x + 5 + prand(n * 5) * (sw - 10))}" cy="${f(y + 4 + prand(n * 7) * (rh - 8))}" r="1" fill="#1d1e20" opacity=".7"/>`;
+      x += sw;
+    }
+    return `<clipPath id="tw${sd}"><rect x="${x0}" y="${y0 - 10}" width="${ww}" height="${f(y1 - y0 + 20)}"/></clipPath>` +
+      `<rect x="${x0}" y="${f(y1 - 2)}" width="${ww}" height="10" fill="#000" opacity=".25"/>` +   // 돌담 아래 그늘
+      `<g clip-path="url(#tw${sd})">${g}</g>` +
+      `<path d="M${x0} ${f(y0 + 2)} Q${f(x0 + ww * .3)} ${f(y0 - 5)} ${f(x0 + ww * .55)} ${f(y0 + 1)} Q${f(x0 + ww * .8)} ${f(y0 - 4)} ${x0 + ww} ${f(y0 + 2)} V${f(y0 + 6)} H${x0} Z" fill="#f1f6fa" opacity=".93"/>`;   // 돌담 위에 얹힌 눈
+  };
+  return `<svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">${wall(0, 31000)}${wall(1000 - ww, 31500)}</svg>`;
 }
 
 /* ---------------- 1스테이지의 사실적인 도시 풍경과 도로 (그림일 뿐) ---------------- */
@@ -3305,7 +3342,7 @@ function renderStage() {
   if (isHalla(s)) paintPics(drawHalla(s === ORUM));
   if (s === SEOGWIPO) paintPics(drawFarHalla());
   warmPics();   // 아직 안 간 한라산·붉은오름·성산 일출봉 그림을 쉬는 틈에 미리 그려 둠
-  if (WALLS[s]) scene.insertAdjacentHTML('beforeend', artWalls(s) + (isMid(s) ? artCityLights() : ''));   // 돌담·절벽과 계단 등산로 (중산간은 밤의 창문 불빛도)
+  if (WALLS[s]) scene.insertAdjacentHTML('beforeend', artWalls(s) + (isMid(s) ? artCityLights() : '') + (isHalla(s) ? artTopWalls() : ''));   // 돌담·절벽과 계단 등산로 (중산간은 밤의 창문 불빛도)
   if (s === ORUM && rpg()) {   // 붉은오름 가운데 건천(절벽을 가르며 1~3층을 세로로) + 2층 나무 다리
     const r = ORUM_RIVER.rivers[0], rv = document.createElement('div');
     rv.className = 'river orum' + (flooded() ? ' wet' : '');   // 위쪽 절벽 밑에서 시작
@@ -3640,6 +3677,7 @@ function wallMsg() {
 
 function setTarget(x, y, item) {
   if (inSeaArea(y)) x = clamp(x, SEA_L, SEA_R);   // 바다 양 끝의 투명 벽 안쪽까지만
+  if (inTopFloor(y)) x = clamp(x, TOP_WALL_X + 1.5, 100 - TOP_WALL_X - 1.5);   // 한라산 3층: 양 끝 돌담 안쪽까지만
   if (flooded() && inRiver(x, y) && S.job !== 'hydro') {
     showBubble('🌊 강물이 흘러요!', '비바람 때문에 건천에 물이 찼어요.<br>다리로만 건널 수 있어요.');
     return;
@@ -3864,6 +3902,12 @@ function walk(step) {
     S.char.x = clamp(S.char.x, SEA_L, SEA_R);
     positionChar();
     blockedBubble(...SEA_WALL_MSG);
+  }
+  const tl = TOP_WALL_X + 1.5;
+  if (inTopFloor(S.char.y) && (S.char.x < tl || S.char.x > 100 - tl)) {   // 한라산 3층 양 끝의 돌담
+    S.char.x = clamp(S.char.x, tl, 100 - tl);
+    positionChar();
+    blockedBubble(...TOP_WALL_MSG);
   }
   if (S.char.x !== px || S.char.y !== py) {
     const st = S.stage;
@@ -4565,6 +4609,7 @@ function navMove(dir) {
   if (S.stage === SEA2) { if (dir < 0) exitSea(); else goDeep(); return; }   // 바다 속: 이전 = 김녕 바닷가, 다음 = 심해 협곡
   if (S.stage === DEEP) { if (dir < 0) exitDeep(); return; }                 // 심해 협곡: 이전 = 바다 속, 다음 없음
   if (inSeaArea(S.char.y)) { showBubble(...SEA_WALL_MSG); return; }   // 바다에 있을 때는 ◀ ▶ 버튼도 안 됨
+  if (inTopFloor(S.char.y)) { showBubble(...TOP_WALL_MSG); return; }   // 한라산 3층에서도 ◀ ▶ 버튼으로 옆 지역에 못 감
   const ns = nextStage(S.stage, dir);
   if (ns === undefined) return;
   if (count(S.stage) === 0 && !rpg()) { damage(10, '💦 빈손 이동 -10%'); if (!S.running) return; }
@@ -4719,7 +4764,34 @@ function answerQuiz(btn, opt) {
 }
 
 /* ---------------- HUD ---------------- */
+// 음식 퀵슬롯 (키우기): 가진 음식과 개수를 늘 보여 주고, 두 번 누르면 묻지 않고 바로 먹음
+// 마우스 더블클릭과 휴대전화의 두 번 톡 모두 되도록, 같은 칸을 QUICK_DOUBLE ms 안에 두 번 누르면 먹음
+const QUICK_DOUBLE = 400;
+function quickFoods() { return [...SHOP_ITEMS.filter(g => g.food), TANGERINE]; }
+function renderQuick() {
+  const box = $('#quickSlots'); box.hidden = !rpg();
+  if (box.hidden) return;
+  setHTML(box, '<span class="quick-label">🍽️ 두 번 눌러 먹기</span>' + quickFoods().map(g => {
+    const n = S.food[g.id] || 0, off = !n || !canEat(g);
+    return `<div class="quick-slot${off ? ' off' : ''}" data-food="${g.id}" title="${g.name} ${n}개${n && !canEat(g) ? ' · 체력이 가득해서 지금은 먹을 수 없어요' : ''}">${g.icon}<b>${n}</b></div>`;
+  }).join(''));
+}
+let quickTap = { id: null, t: 0 };
+function quickEat(g) {
+  if (!S.running || S.paused || S.inQuiz || !S.food[g.id]) return;
+  if (!canEat(g)) { showBubble('❤️ 체력이 가득해요', '몸국을 뺀 음식은 체력이 가득할 때 먹을 수 없어요.'); return; }
+  eating = g; eat();
+  const el = $(`#quickSlots [data-food="${g.id}"]`);
+  if (el) { el.classList.remove('eat'); void el.offsetWidth; el.classList.add('eat'); }
+}
+$('#quickSlots').addEventListener('click', e => {
+  const el = e.target.closest('.quick-slot'); if (!el) return;
+  const id = el.dataset.food, now = performance.now(), twice = quickTap.id === id && now - quickTap.t <= QUICK_DOUBLE;
+  quickTap = twice ? { id: null, t: 0 } : { id, t: now };
+  if (twice) quickEat(quickFoods().find(g => g.id === id));
+});
 function updateHud() {
+  renderQuick();
   $('#hpFill').style.width = S.hp + '%';
   $('#hpFill').style.backgroundColor = S.hp <= 33 ? '#e04848' : S.hp <= 66 ? '#f5c518' : '#35b35a';   // 33% 이하 빨강 · 66% 이하 노랑 · 그 위 초록
   setHTML($('#hpText'), S.hp + '%');
@@ -5347,6 +5419,12 @@ const I18N_EN = [
   ['먹으면 체력 30% 회복', 'Restores 30% HP when eaten'],
   ['몸국', 'Momguk'],
   ['❤️ 체력이 가득해서 지금은 먹을 수 없어요', '❤️ Your HP is full, so you can\'t eat this now'],
+  [' · 체력이 가득해서 지금은 먹을 수 없어요', ' · HP is full, so you can\'t eat this now'],
+  ['🍽️ 두 번 눌러 먹기', '🍽️ Double-tap to eat'],
+  ['❤️ 체력이 가득해요', '❤️ Your HP is full'],
+  ['몸국을 뺀 음식은 체력이 가득할 때 먹을 수 없어요.', 'You can\'t eat food other than Momguk when your HP is full.'],
+  ['🪨 돌담에 막혔어요', '🪨 Blocked by a stone wall'],
+  ['3층에서는 옆 지역으로 갈 수 없어요.<br>계단 등산로로 내려가서 이동하세요.', 'You can\'t go to the next area from level 3.<br>Go down the stair trail first.'],
   ['먹으면 체력 30% 회복, 3분 동안 추위 피해 없음', 'Restores 30% HP and no cold damage for 3 min'],
   ['🔒 상점 문이 닫혀 있어요', '🔒 The shop is closed'],
   ['상점은 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.', 'Shops are only open during the Day and Evening.<br>Please come back when it\'s Day.'],
