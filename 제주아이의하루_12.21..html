@@ -1481,6 +1481,9 @@ const JELLY_SVG = `<svg viewBox="0 0 48 56"><g fill="none" stroke="#c77dff" stro
   <path d="M20 23 Q24 21 28 23" fill="none" stroke="#3b1a52" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 function jellyMode() { return rpg() || S.diff === 'fun' || S.diff === 'hot'; }   // 해파리가 있는 난이도: 키우기·재미·매운맛 (연습에는 없음)
 function jellyOn() { return jellyMode() && S.stage === DEEP; }
+// 재미·매운맛의 해파리는 키우기의 절반: 공격력(체력 -10%)과 쫓아오는 속도(아이 기본 속도의 25%)
+function jellyMul() { return rpg() ? 1 : 0.5; }
+function jellyDmg() { return JELLY_DMG * jellyMul(); }
 function renderJelly() {   // 판마다 처음 협곡에 들어올 때 1마리 생기고, 비밀 바다로 나갔다 와도 있던 자리에 그대로 있음
   if (!jellyOn()) return;
   if (!S.jelly) S.jelly = { x: Math.random() < .5 ? 24 : 76, y: 86 };
@@ -1497,14 +1500,14 @@ function jellyTick(dt) {
   const W = scene.clientWidth, H = scene.clientHeight;
   const dx = (S.char.x - j.x) * W / 100, dy = (S.char.y - j.y) * H / 100, d = Math.hypot(dx, dy);
   if (d > 4) {   // 아이 쪽으로 천천히 다가감
-    const step = Math.min(d - 4, JELLY_SPEED * dt);
+    const step = Math.min(d - 4, JELLY_SPEED * jellyMul() * dt);
     j.x = clamp(j.x + dx / d * step * 100 / W, 3, 97); j.y = clamp(j.y + dy / d * step * 100 / H, 8, 96);
     j.el.style.left = j.x + '%'; j.el.style.top = j.y + '%';
   }
   j.cd = Math.max(0, j.cd - dt);
   if (pxDist(j, S.char, W, H) <= JELLY_TOUCH && j.cd <= 0) {   // 닿았을 때만 (멀리서 쏘는 공격은 없음)
     j.cd = JELLY_EVERY;
-    const dmg = Math.max(0, JELLY_DMG - monGuard());   // 장갑만큼 덜 아픔
+    const dmg = Math.max(0, jellyDmg() - monGuard());   // 장갑만큼 덜 아픔
     damage(dmg, `⚡ 해파리 공격 -${dmg}%`);
   }
 }
@@ -4745,7 +4748,7 @@ function goDeep() {
     return;
   }
   changeStage(DEEP, null);
-  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' + (jellyMode() ? '<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요' : '') +
+  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' + (jellyMode() ? `<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -${jellyDmg()}%, 공격해도 꿈쩍하지 않아요` : '') +
     `<br><small>${S.job === 'swimmer' ? '🏊 수영선수라 괜찮아요' : seaFree() ? '🤿 잠수복 덕분에 괜찮아요' : `💢 수압이 높아 숨이 더 차요! ${DEEP_EVERY}초마다 체력 -${DIVE_DMG}%`} · 맨 위로 올라가면 해녀 할망에게 돌아가요</small>`);
 }
 function exitDeep() {
@@ -5722,7 +5725,7 @@ const I18N_EN = [
   ['P(ㅔ) 치트키를 {0}번 눌렀어요.', 'You pressed the P(ㅔ) cheat key {0} times.'],
   ['반칙패! 치트키 P(ㅔ)를 너무 많이 눌렀어요.', 'Disqualified! You pressed the P(ㅔ) cheat key too many times.'],
   ['<br><b style="color:#e04848">⚠️ 한 번 더 누르면 반칙패!</b>', '<br><b style="color:#e04848">⚠️ One more press and you lose for cheating!</b>'],
-  ['<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요', "<br>⚡ A jellyfish slowly chases you! Touching it costs 20% HP, and attacks don't hurt it"],
+  ['<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -{0}%, 공격해도 꿈쩍하지 않아요', "<br>⚡ A jellyfish slowly chases you! Touching it costs {0}% HP, and attacks don't hurt it"],
   ['⚡ 해파리 공격 -{0}%', '⚡ Jellyfish sting -{0}%'],
   ['⚡ 해파리는 끄떡없어요!', '⚡ The jellyfish is unharmed!'],
   ['해파리에게는 공격이 통하지 않아요. 닿지 않게 피해 다녀요', "Attacks don't work on the jellyfish. Stay away from it"],
