@@ -3319,7 +3319,6 @@ function artModernCabin() {
     <defs>
       <linearGradient id="mcwall" x2="0" y2="1"><stop offset="0" stop-color="#f4efe6"/><stop offset="1" stop-color="#e6ddcf"/></linearGradient>
       <linearGradient id="mcfloor" x2="0" y2="1"><stop offset="0" stop-color="#d9b27f"/><stop offset="1" stop-color="#c99c66"/></linearGradient>
-      <linearGradient id="mcsky" x2="0" y2="1"><stop offset="0" stop-color="#8fcdf2"/><stop offset="1" stop-color="#d7eefb"/></linearGradient>
       <radialGradient id="mcglow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></radialGradient>
       <linearGradient id="mcsofa" x2="0" y2="1"><stop offset="0" stop-color="#8aa39a"/><stop offset="1" stop-color="#6f8a80"/></linearGradient>
     </defs>
@@ -3328,10 +3327,11 @@ function artModernCabin() {
     <rect x="556" y="0" width="4" height="432" fill="#a57b4c" opacity=".5"/>
     <rect width="1000" height="34" fill="#b88b59"/>${beams}
     <!-- 통창: 검은 창틀 너머 중산간과 한라산 -->
-    <rect x="215" y="70" width="315" height="300" fill="url(#mcsky)"/>
+    <rect x="215" y="70" width="315" height="300" style="fill:var(--win-sky,#bfe6ff)"/>
     <path d="M215 250 Q300 150 372 168 Q430 130 530 215 V370 H215 Z" fill="#9db7c9" opacity=".9"/>
     <path d="M215 300 Q290 262 360 290 Q440 250 530 292 V370 H215 Z" fill="#7fa65a"/>
     <path d="M215 335 Q320 312 420 334 Q480 322 530 338 V370 H215 Z" fill="#5d8a42"/>
+    <rect x="215" y="70" width="315" height="300" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
     <rect x="215" y="70" width="315" height="300" fill="none" stroke="#24262a" stroke-width="10"/>
     <path d="M320 70 V370 M425 70 V370 M215 250 H530" stroke="#24262a" stroke-width="6"/>
     <rect x="205" y="370" width="335" height="10" rx="2" fill="#d4c6b0"/>
@@ -3404,23 +3404,25 @@ function artCabin() {
     <rect x="58" y="348" width="80" height="90" rx="4" fill="#6b3f1e"/>
     <circle cx="138" cy="345" r="7" fill="#e3b04b"/>
     <!-- 창문: 바깥 중산간 풍경 -->
-    <rect x="300" y="110" width="200" height="150" rx="6" fill="#bfe6ff" stroke="#4e3018" stroke-width="10"/>
+    <rect x="300" y="110" width="200" height="150" rx="6" style="fill:var(--win-sky,#bfe6ff)" stroke="#4e3018" stroke-width="10"/>
     <path d="M305 230 Q360 170 420 230 Q460 190 495 230 L495 255 L305 255 Z" fill="#7ea34f"/>
+    <rect x="305" y="115" width="190" height="140" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
     <line x1="400" y1="110" x2="400" y2="260" stroke="#4e3018" stroke-width="8"/>
     <line x1="300" y1="185" x2="500" y2="185" stroke="#4e3018" stroke-width="8"/>
     <!-- 두 번째 창문 (침대 위): 바깥 오름과 하늘 -->
-    <rect x="600" y="190" width="142" height="128" rx="6" fill="#bfe6ff" stroke="#4e3018" stroke-width="10"/>
+    <rect x="600" y="190" width="142" height="128" rx="6" style="fill:var(--win-sky,#bfe6ff)" stroke="#4e3018" stroke-width="10"/>
     <path d="M605 292 Q642 250 682 280 Q708 262 737 284 L737 313 L605 313 Z" fill="#7ea34f"/>
     <path d="M605 300 Q662 288 737 300 L737 313 L605 313 Z" fill="#5f8a3c"/>
+    <rect x="605" y="195" width="132" height="118" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
     <line x1="671" y1="190" x2="671" y2="318" stroke="#4e3018" stroke-width="7"/>
     <line x1="600" y1="254" x2="742" y2="254" stroke="#4e3018" stroke-width="7"/>
     <rect x="593" y="318" width="156" height="10" rx="2" fill="#6b3f1e"/>
-    <!-- 세련된 벽 전등 (두 창문 사이): 황동 받침과 검은 팔, 검은 갓, 따뜻한 불빛 -->
-    <ellipse cx="530" cy="232" rx="78" ry="58" fill="url(#hcglow)"/>
-    <rect x="523" y="140" width="14" height="30" rx="4" fill="#c9a86a"/>
-    <path d="M530 155 H560 V178" stroke="#222" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <path d="M538 206 Q538 178 560 178 Q582 178 582 206 Z" fill="#26282b"/>
-    <ellipse cx="560" cy="206" rx="22" ry="4" fill="#ffe7a8"/>
+    <!-- 세련된 벽 전등 (출입문과 창문 사이): 황동 받침과 검은 팔, 검은 갓, 따뜻한 불빛 -->
+    <ellipse cx="236" cy="222" rx="70" ry="54" fill="url(#hcglow)"/>
+    <rect x="203" y="130" width="14" height="30" rx="4" fill="#c9a86a"/>
+    <path d="M210 145 H236 V168" stroke="#222" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M214 196 Q214 168 236 168 Q258 168 258 196 Z" fill="#26282b"/>
+    <ellipse cx="236" cy="196" rx="22" ry="4" fill="#ffe7a8"/>
     <!-- 벽 선반과 옷걸이 -->
     <rect x="560" y="150" width="140" height="10" fill="#4e3018"/>
     <circle cx="590" cy="138" r="12" fill="#e9d8b4"/><rect x="620" y="122" width="22" height="28" rx="4" fill="#c0392b"/>
@@ -3852,15 +3854,19 @@ function updateSky() {
     col = mixColor(SKY, p);
     dark = p < 0.75 ? 0 : (p - 0.75) / 0.25 * 0.5;
   }
-  if (raining(S.stage)) {   // 흐린 하늘: 시간대 색을 회색 구름빛으로 덮음
+  const cabin = S.stage === CABIN;   // 오두막 안: 창밖은 오두막이 있는 중산간의 하늘
+  if (raining(cabin ? S.cabinFrom : S.stage)) {   // 흐린 하늘: 시간대 색을 회색 구름빛으로 덮음
     const v = col.match(/\d+/g).map(Number), g = [128, 136, 146];
     col = `rgb(${v.map((c, k) => Math.round(c * 0.25 + g[k] * 0.75)).join(',')})`;
   }
   els.sky.style.background = col;
   scene.style.background = col;   // 산 뒤로 보이는 하늘
+  // 오두막 창문: 바깥 하늘과 같은 색 + 바깥과 같은 밤 어둠 (창문 그림 안에서만). 오두막 안은 밤에도 어두워지지 않음
+  scene.style.setProperty('--win-sky', col);
+  scene.style.setProperty('--win-dark', dark.toFixed(3));
   paintSun(p, moon);
-  els.night.style.opacity = dark.toFixed(3);
-  if (els.stars) els.stars.style.opacity = starry;
+  els.night.style.opacity = cabin ? 0 : dark.toFixed(3);
+  if (els.stars) els.stars.style.opacity = cabin ? 0 : starry;
   const lights = scene.querySelector('.city-lights');   // 1·2스테이지: 저녁이 깊어질수록 창문과 가로등이 켜짐
   if (lights) lights.style.opacity = clamp(dark * 2, 0, 1).toFixed(2);
 }
