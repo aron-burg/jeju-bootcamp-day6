@@ -721,7 +721,12 @@ const STAGES = [
   { name:'제주물류터널', icon:'🚚', label:'3-4', secret:true, ground:'transparent', art:'tunnel', decor:[], items:[] },
   // 4-2 붉은오름 (키우기에만): 키우기에서는 한라산이 4-1 성판악과 4-2 붉은오름 두 지역으로 나뉨. 그림·규칙(절벽 3층, 추위, 눈보라, 수집물)은 한라산과 같음
   { name:'붉은오름', icon:'⛰️', label:'4-2', ground:'transparent', art:'halla', decor:[], items:[] },
+  // 비밀 스테이지 1-3 관덕정 (모든 난이도): 우리 동네 위쪽 끝으로 걸어가면 들어감. 오래된 정자가 있는 쉼터. 비밀이라 날씨(비바람·추위)가 없음. 지도·진행도에는 없음
+  { name:'관덕정', icon:'🍃', label:'1-3', secret:true, ground:'transparent', art:'gwandeok', decor:[], items:[] },
 ];
+const GDJ = 16;                         // 비밀 스테이지 1-3 관덕정 번호
+const GDJ_SIGN = { x: 31.5, y: 41 };    // 우리 동네 위쪽의 "⬆ 관덕정" 표지판 (기둥 아래 끝, 장면 기준 %)
+const ENTER_L = 9, ENTER_R = 91;        // 옆 지역에서 들어올 때 시작하는 x(%): 서쪽에서 오면 왼쪽, 동쪽에서 오면 오른쪽
 const SEA2 = 5;                        // 비밀 스테이지 2-1 번호
 const BOAT = { x: 20, y: 38 };         // 김녕 바닷가 배(⛵) 위치
 const DIVE_EVERY = 10, DIVE_DMG = 10;  // 바다 속: 10초마다 체력 -10%
@@ -886,7 +891,7 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
 }
-function raining(s) { return S.rain.includes(s); }   // S.rain: 지금 비 오는 지역 목록 (키우기는 2곳, 나머지는 1곳)
+function raining(s) { return s !== GDJ && S.rain.includes(s); }   // S.rain: 지금 비 오는 지역 목록 (키우기는 2곳, 나머지는 1곳). 관덕정은 날씨가 변하지 않아서 비가 오지 않음
 function rainHeals() { return S.job === 'umbrella' && !STAGES[S.stage].secret && raining(S.stage); }
 
 const COLD = [0, 0, 5, 10, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 10];   // 15: 붉은오름은 한라산과 같음   // 30초당 추위 감소량 (비밀 스테이지는 날씨 영향 없음)
@@ -1234,7 +1239,7 @@ function minOf(arr) { return arr.length ? Math.min(...arr) : Infinity; }
 function placeTrees() {
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
   const ws = WALLS[2];
-  const avoid = [...S.stages[2].items, { x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []),
+  const avoid = [...S.stages[2].items, { x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []),
     ...ws.flatMap(w => w.stairs.flatMap(x => [{ x, y: w.y0 - WALL_GAP }, { x, y: w.y1 + WALL_GAP }]))];   // 등산로 앞을 막지 않게
   const pick = () => placeSpots(5, () => ({ x0: 12, x1: 88, y0: 42, y1: 88 }), (p, out) => rpg() && p.x < 27 && p.y < 60 || nearSign(2, p, 8) ? -1e4 : Math.min(   // 키우기: 중산간 상점 둘레는 비움
    
@@ -1551,7 +1556,7 @@ const BLD_EMOJI = ['🏢', '🏬', '🏪', '🏫', '🏥', '🏦', '🏨', '⛪'
 // 동마다 건물 2채: 강·다리 길목·도로·수집물·등산복·출발점을 피해서 배치
 function placeBuildings() {
   const W = scene.clientWidth, H = scene.clientHeight, R = bldR(), segs = townRoads();
-  const avoid = [...S.stages[0].items, S.coatItem, ...DONGS.map((_, i) => ({ x: (i + 0.5) * DONG_W, y: 92 })),
+  const avoid = [...S.stages[0].items, S.coatItem, ...DONGS.map((_, i) => ({ x: (i + 0.5) * DONG_W, y: 92 })), { x: GDJ_SIGN.x, y: GDJ_SIGN.y - 2 }, { x: ENTER_R, y: 92 },
     ...RIVERS.flatMap((r, i) => [{ x: r - RIVER_HW - 0.8, y: BRIDGES[i] }, { x: r + RIVER_HW + 0.8, y: BRIDGES[i] }])];
   const mx = R * 100 / W + 0.5, emojis = shuffle(BLD_EMOJI);
   return placeSpots(DONGS.length * 2, k => {
@@ -1653,7 +1658,7 @@ function startGame(dongIdx) {
   for (const s of [1, 2, 3]) {   // 키우기의 붉은오름에는 수집물이 없음
     // 김녕 바닷가 수집물은 해안도로 위(와 바로 옆)에는 두지 않음
     // 중산간 돌담·한라산 절벽에도 두지 않음
-    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
+    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
     STAGES[s].items.forEach((it, k) => S.stages[s].items.push({ emoji: it[0], name: it[1], desc: it[2], x: pts[k].x, y: pts[k].y, found: false }));
   }
 
@@ -3175,6 +3180,86 @@ function artTunnel() {
   </svg>`;
 }
 
+// 비밀 스테이지 1-3 관덕정: 돌로 쌓은 기단 위의 오래된 누각(팔작지붕·붉은 기둥·초록 단청), 양옆 돌하르방,
+// 늙은 팽나무 그늘과 의자, 꽃밭, 비둘기가 있는 돌 마당. 뒤로 원도심의 낮은 집과 한라산. 그림일 뿐 지나갈 수 없는 곳은 없음
+function artGwandeok() {
+  const [W, H] = sceneSize(), n1 = v => +v.toFixed(1), u = H / 480, sx = clamp(W / 956, .55, 1), R = i => prand(i + 33000);
+  const X = v => W * v / 100, Y = v => H * v / 100, k = u * Math.max(.8, sx), hz = Y(30);
+  // 멀리 한라산과 원도심의 낮은 집들
+  let town = '';
+  for (let i = 0; i < 26; i++) {
+    const c = R(i) * 100; if (c > 27 && c < 73) continue;   // 누각 뒤는 비움
+    const w = X(3 + R(i + 40) * 4), h = Y(3 + R(i + 80) * 6), x = X(c) - w / 2;
+    town += `<rect x="${n1(x)}" y="${n1(hz - h)}" width="${n1(w)}" height="${n1(h)}" fill="${['#e6e1d6', '#d7d0c2', '#cfd6da', '#e9dcc8'][i % 4]}"/><rect x="${n1(x - 1)}" y="${n1(hz - h - 2 * u)}" width="${n1(w + 2)}" height="${n1(2.4 * u)}" fill="${['#9a8f80', '#7d8a93', '#a0714f'][i % 3]}"/>`;
+    for (let j = 0; j < 3; j++) town += `<rect x="${n1(x + w * (.15 + j * .28))}" y="${n1(hz - h * .7)}" width="${n1(w * .16)}" height="${n1(h * .22)}" fill="#7d8c96" opacity=".7"/>`;
+  }
+  const mountain = `<path d="M0 ${n1(hz)} L0 ${n1(Y(24))} Q${n1(X(30))} ${n1(Y(21))} ${n1(X(55))} ${n1(Y(16.5))} Q${n1(X(72))} ${n1(Y(13.5))} ${n1(X(86))} ${n1(Y(19))} Q${n1(X(94))} ${n1(Y(22))} ${W} ${n1(Y(23))} V${n1(hz)} Z" fill="#a7bccb" opacity=".85"/>`;
+  // 늙은 팽나무: 굽은 줄기와 넓게 퍼진 잎
+  const tree = (cx, base, s, seed) => {
+    const pal = leafPal(['#2c4d25', '#35592a', '#41692f', '#4f7a36', '#618a3f'], seed);
+    let g = `<ellipse cx="${n1(cx + 10 * s)}" cy="${n1(base + 2)}" rx="${n1(60 * s)}" ry="${n1(8 * s)}" fill="#3d3424" opacity=".28"/>` +
+      `<path d="M${n1(cx - 9 * s)} ${n1(base)} Q${n1(cx - 4 * s)} ${n1(base - 40 * s)} ${n1(cx - 14 * s)} ${n1(base - 78 * s)} L${n1(cx - 4 * s)} ${n1(base - 80 * s)} Q${n1(cx + 4 * s)} ${n1(base - 50 * s)} ${n1(cx + 12 * s)} ${n1(base - 84 * s)} L${n1(cx + 19 * s)} ${n1(base - 80 * s)} Q${n1(cx + 8 * s)} ${n1(base - 40 * s)} ${n1(cx + 10 * s)} ${n1(base)} Z" fill="#5b4a37"/>` +
+      `<path d="M${n1(cx - 3 * s)} ${n1(base - 8 * s)} Q${n1(cx)} ${n1(base - 40 * s)} ${n1(cx - 8 * s)} ${n1(base - 70 * s)}" stroke="#7d6a52" stroke-width="${n1(2.4 * s)}" fill="none" opacity=".7"/>`;
+    for (let j = 0; j < 22; j++) g += `<ellipse cx="${n1(cx + (R(seed + j) - .5) * 120 * s)}" cy="${n1(base - 95 * s + (R(seed + j + 50) - .5) * 50 * s - j * .6 * s)}" rx="${n1((20 + R(seed + j + 90) * 14) * s)}" ry="${n1((14 + R(seed + j + 130) * 9) * s)}" fill="${pal[Math.min(4, Math.floor(j / 4.4))]}"/>`;
+    return g;
+  };
+  // 누각: 돌 기단 → 붉은 기둥과 어두운 안쪽 → 초록 단청 띠와 현판 → 처마 끝이 들린 팔작지붕
+  const t0 = Y(7.6), eave = x => Y(11.2) + (Math.abs(x - 50) > 14 ? ((Math.abs(x - 50) - 14) / 12) ** 2 * Y(2.6) : 0);
+  const roofTop = x => { const d = Math.abs(x - 50); return d <= 14.5 ? t0 : t0 + (d - 14.5) / 12.5 * (Y(12.3) - t0); };
+  let tiles = '';
+  for (let x = 24.2; x <= 75.8; x += 1.35) tiles += `M${n1(X(x))} ${n1(roofTop(x) + .5)} L${n1(X(x))} ${n1(eave(x) - .6)} `;
+  let base = '';
+  for (let r = 0; r < 3; r++) for (let x = 31 + (r % 2) * 1.2, i = 0; x < 69; i++) { const w = 2.4 + R(r * 40 + i + 300) * 1.6; base += `<rect x="${n1(X(x))}" y="${n1(Y(26.6 + r * 1.65))}" width="${n1(X(Math.min(w, 69 - x)) - 1)}" height="${n1(Y(1.55))}" fill="${['#8f8c86', '#7d7a74', '#9b9891'][Math.floor(R(r * 40 + i + 400) * 3)]}"/>`; x += w; }
+  let pillars = '', band = '';
+  [34, 40.4, 46.8, 53.2, 59.6, 66].forEach(p => { pillars += `<rect x="${n1(X(p - .65))}" y="${n1(Y(14.6))}" width="${n1(X(1.3))}" height="${n1(Y(12))}" fill="#9c3b2a"/><rect x="${n1(X(p + .2))}" y="${n1(Y(14.6))}" width="${n1(X(.45))}" height="${n1(Y(12))}" fill="#6f2519"/>`; });
+  for (let x = 32.4; x < 67.6; x += 1.6) band += `<circle cx="${n1(X(x))}" cy="${n1(Y(14))}" r="${n1(1.6 * u)}" fill="${['#d9493a', '#f0c14b', '#f4f1e6', '#3a7fc0'][Math.round(x * 10) % 4]}"/>`;
+  const hall = `<ellipse cx="${n1(X(50))}" cy="${n1(Y(31.8))}" rx="${n1(X(21))}" ry="${n1(Y(1.6))}" fill="#3d3424" opacity=".3"/>
+    <rect x="${n1(X(31))}" y="${n1(Y(26.4))}" width="${n1(X(38))}" height="${n1(Y(5.2))}" fill="#5f5c57"/>${base}
+    ${[0, 1, 2].map(i => `<rect x="${n1(X(44.5 - i * .8))}" y="${n1(Y(31.6 + i * .9))}" width="${n1(X(11 + i * 1.6))}" height="${n1(Y(.95))}" fill="${i % 2 ? '#a3a09a' : '#8e8b85'}"/>`).join('')}
+    <rect x="${n1(X(33))}" y="${n1(Y(14.6))}" width="${n1(X(34))}" height="${n1(Y(12))}" fill="#3b2a22" opacity=".82"/>
+    <path d="M${n1(X(33))} ${n1(Y(23.6))} H${n1(X(67))}" stroke="#7a2d21" stroke-width="${n1(2.2 * u)}"/><path d="M${n1(X(33))} ${n1(Y(25.2))} H${n1(X(67))}" stroke="#7a2d21" stroke-width="${n1(1.4 * u)}"/>${pillars}
+    <rect x="${n1(X(32))}" y="${n1(Y(12.9))}" width="${n1(X(36))}" height="${n1(Y(2.2))}" fill="#2f7a5e"/>${band}
+    <path d="M${n1(X(23))} ${n1(Y(12.3))} Q${n1(X(29))} ${n1(Y(10.3))} ${n1(X(35.5))} ${n1(t0)} L${n1(X(64.5))} ${n1(t0)} Q${n1(X(71))} ${n1(Y(10.3))} ${n1(X(77))} ${n1(Y(12.3))} L${n1(X(76))} ${n1(Y(13.8))} Q${n1(X(70))} ${n1(Y(11.8))} ${n1(X(64))} ${n1(Y(11.2))} L${n1(X(36))} ${n1(Y(11.2))} Q${n1(X(30))} ${n1(Y(11.8))} ${n1(X(24))} ${n1(Y(13.8))} Z" fill="#4a4f57"/>
+    <path d="${tiles}" stroke="#30343a" stroke-width="${n1(1.1 * u)}" opacity=".75"/>
+    <path d="M${n1(X(24))} ${n1(Y(13.8))} Q${n1(X(30))} ${n1(Y(11.8))} ${n1(X(36))} ${n1(Y(11.2))} L${n1(X(64))} ${n1(Y(11.2))} Q${n1(X(70))} ${n1(Y(11.8))} ${n1(X(76))} ${n1(Y(13.8))}" stroke="#d8d3c6" stroke-width="${n1(1.6 * u)}" fill="none"/>
+    <path d="M${n1(X(24))} ${n1(Y(13.8))} q${n1(-X(1.2))} ${n1(-Y(.6))} ${n1(-X(1.6))} ${n1(-Y(2.2))} M${n1(X(76))} ${n1(Y(13.8))} q${n1(X(1.2))} ${n1(-Y(.6))} ${n1(X(1.6))} ${n1(-Y(2.2))}" stroke="#4a4f57" stroke-width="${n1(2.6 * u)}" fill="none" stroke-linecap="round"/>
+    <path d="M${n1(X(36.2))} ${n1(t0 + 1)} L${n1(X(40.6))} ${n1(Y(3.8))} H${n1(X(59.4))} L${n1(X(63.8))} ${n1(t0 + 1)} Z" fill="#575c64"/>
+    <path d="M${n1(X(41.6))} ${n1(Y(4.4))} L${n1(X(43))} ${n1(Y(7))} H${n1(X(57))} L${n1(X(58.4))} ${n1(Y(4.4))} Z" fill="#8f3a2b" opacity=".85"/>
+    <rect x="${n1(X(39.6))}" y="${n1(Y(2.9))}" width="${n1(X(20.8))}" height="${n1(Y(1.2))}" rx="${n1(u)}" fill="#2c3036"/>
+    <path d="M${n1(X(39.8))} ${n1(Y(3.4))} q${n1(-X(.9))} ${n1(-Y(.4))} ${n1(-X(1))} ${n1(-Y(2))} M${n1(X(60.2))} ${n1(Y(3.4))} q${n1(X(.9))} ${n1(-Y(.4))} ${n1(X(1))} ${n1(-Y(2))}" stroke="#2c3036" stroke-width="${n1(2.2 * u)}" fill="none" stroke-linecap="round"/>
+    <rect x="${n1(X(45.6))}" y="${n1(Y(13.4))}" width="${n1(X(8.8))}" height="${n1(Y(3.4))}" rx="${n1(u)}" fill="#2b2420" stroke="#c9a24a" stroke-width="${n1(1.2 * u)}"/>
+    <text x="${n1(X(50))}" y="${n1(Y(15.95))}" text-anchor="middle" font-size="${n1(Y(2.3))}" font-weight="700" fill="#e8d08a" letter-spacing="${n1(1.5 * u)}">觀德亭</text>`;
+  // 돌하르방: 벙거지 모자, 튀어나온 큰 눈, 배 위에 얹은 두 손 (아래 끝 가운데가 기준점)
+  const harubang = (x, y, f) => `<g transform="translate(${n1(X(x))} ${n1(Y(y))}) scale(${n1(k * f * 10) / 10} ${n1(k * 10) / 10})">
+    <ellipse cx="2" cy="0" rx="14" ry="3" fill="#3d3424" opacity=".3"/><rect x="-10" y="-6" width="20" height="6" rx="2" fill="#5d5f62"/>
+    <path d="M-9 -6 Q-11.500 -26 -7 -30 H7 Q11.500 -26 9 -6 Z" fill="#6c6f73"/><ellipse cx="0" cy="-36" rx="8" ry="9" fill="#74777b"/>
+    <path d="M-8.500 -40 Q-8 -50 0 -51 Q8 -50 8.500 -40 Z" fill="#5f6266"/><ellipse cx="0" cy="-40" rx="10" ry="2.2" fill="#56595d"/>
+    <ellipse cx="-3.300" cy="-36.500" rx="2.500" ry="2.100" fill="#4f5256"/><ellipse cx="3.300" cy="-36.500" rx="2.500" ry="2.100" fill="#4f5256"/><circle cx="-3.300" cy="-36.500" r="1" fill="#2b2d30"/><circle cx="3.300" cy="-36.500" r="1" fill="#2b2d30"/>
+    <ellipse cx="0" cy="-33" rx="2.300" ry="2.700" fill="#63666b"/><path d="M-2.500 -29.300 H2.500" stroke="#45474b" stroke-width="1"/>
+    <ellipse cx="-2.500" cy="-20" rx="6" ry="2.400" fill="#7c7f83" stroke="#55585c" stroke-width=".6"/><ellipse cx="2.500" cy="-15" rx="6" ry="2.400" fill="#7c7f83" stroke="#55585c" stroke-width=".6"/>
+    <g fill="#505357" opacity=".6"><circle cx="-5" cy="-24" r=".7"/><circle cx="5" cy="-10" r=".6"/><circle cx="-4" cy="-11" r=".6"/><circle cx="5" cy="-27" r=".7"/><circle cx="-2" cy="-44" r=".6"/><circle cx="6" cy="-34" r=".5"/></g></g>`;
+  // 쉼터 의자, 꽃밭, 비둘기
+  const bench = (x, y) => `<g transform="translate(${n1(X(x))} ${n1(Y(y))}) scale(${n1(k * 10) / 10})"><ellipse cx="2" cy="1" rx="30" ry="4" fill="#3d3424" opacity=".3"/>
+    <path d="M-24 -2 V-14 M24 -2 V-14 M-20 -14 V-32 M20 -14 V-32" stroke="#4b3a2a" stroke-width="3"/>
+    <rect x="-27" y="-17" width="54" height="5" rx="1.500" fill="#a7774a"/><rect x="-27" y="-17" width="54" height="1.600" rx=".8" fill="#c99a68"/>
+    <rect x="-25" y="-33" width="50" height="4.400" rx="1.500" fill="#9a6c42"/><rect x="-25" y="-26.500" width="50" height="4.400" rx="1.500" fill="#9a6c42"/></g>`;
+  const bed = (x, y, i) => { let f = ''; for (let j = 0; j < 16; j++) { const a = R(i * 30 + j) * 6.28, d = Math.sqrt(R(i * 30 + j + 15)) * .9; f += `<circle cx="${n1(X(x) + Math.cos(a) * d * X(4.4))}" cy="${n1(Y(y) + Math.sin(a) * d * Y(2.6) - Y(.8))}" r="${n1(2.2 * u)}" fill="${['#f06b8b', '#ffd34d', '#ffffff', '#b98ce6'][j % 4]}"/>`; }
+    return `<ellipse cx="${n1(X(x))}" cy="${n1(Y(y))}" rx="${n1(X(5.4))}" ry="${n1(Y(3.4))}" fill="#7a6a54"/><ellipse cx="${n1(X(x))}" cy="${n1(Y(y) - Y(.6))}" rx="${n1(X(5))}" ry="${n1(Y(3))}" fill="#4f7a36"/>${f}`; };
+  const pigeon = (x, y, f) => `<g transform="translate(${n1(X(x))} ${n1(Y(y))}) scale(${n1(k * f * 10) / 10} ${n1(k * 10) / 10})"><ellipse cx="0" cy="1" rx="6" ry="1.400" fill="#3d3424" opacity=".25"/><ellipse cx="0" cy="-4" rx="6" ry="3.600" fill="#8f949c"/><path d="M-2 -6 Q3 -8 6 -4 Q2 -3 -2 -6 Z" fill="#6f747c"/><circle cx="-5.500" cy="-6.500" r="2.400" fill="#7d838c"/><path d="M-7.800 -6.300 l-1.600 .6 l1.600 .5 Z" fill="#d9a441"/><circle cx="-6.200" cy="-7" r=".5" fill="#1b1b1b"/><path d="M-1 -1 v2 M1.500 -1 v2" stroke="#c96a5a" stroke-width=".8"/></g>`;
+  let tilesPat = '';
+  for (let r = 0; r < 4; r++) tilesPat += `<path d="M0 ${r * 12} H96" stroke="#a8977a" stroke-width=".8" opacity=".55"/>` + [0, 1, 2, 3].map(c => `<path d="M${(c * 24 + (r % 2) * 12) % 96} ${r * 12} V${r * 12 + 12}" stroke="#a8977a" stroke-width=".8" opacity=".55"/>`).join('');
+  return `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
+    <linearGradient id="gyard" x2="0" y2="1"><stop offset="0" stop-color="#d9cdae"/><stop offset="1" stop-color="#c3b28d"/></linearGradient>
+    <pattern id="gtile" width="96" height="48" patternUnits="userSpaceOnUse">${tilesPat}</pattern></defs>
+    ${mountain}${town}
+    <rect y="${n1(Y(29))}" width="${W}" height="${n1(H - Y(29))}" fill="url(#gyard)"/><rect y="${n1(Y(29))}" width="${W}" height="${n1(H - Y(29))}" fill="url(#gtile)"/>
+    <path d="M${n1(X(44.4))} ${n1(Y(33.4))} H${n1(X(55.6))} L${n1(X(61))} ${H} H${n1(X(39))} Z" fill="#e7dcc2" opacity=".85"/>
+    ${basaltRow(-4, Y(30.4), W + 4, Y(30.4), 9 * u, 33100)}
+    ${tree(X(9), Y(34), k * 1.05, 33200)}${tree(X(91), Y(34), k, 33300)}${hall}
+    ${harubang(27.5, 38, 1)}${harubang(72.5, 38, -1)}
+    ${bed(30, 55, 1)}${bed(70, 55, 2)}${bench(15, 72)}${bench(85, 72)}${bench(15, 92)}${bench(85, 92)}
+    ${pigeon(45, 66, 1)}${pigeon(48.5, 68.5, -1)}${pigeon(57, 75, 1)}</svg>`;
+}
 // 라산이네 오두막 안: 통나무 벽, 마루, 왼쪽 출입문, 창문, 벽난로, 침대, 탁자
 function artCabin() {
   let planks = '';
@@ -3337,7 +3422,7 @@ function renderStage() {
   scene.appendChild(sky);
   const orbit = document.createElement('div'); orbit.className = 'orbit'; orbit.appendChild(sun); scene.appendChild(orbit);   // 햇무리가 하늘 아래쪽에서 잘리지 않게 따로 둠
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
-  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
+  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, gwandeok: artGwandeok, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
   if (isHalla(s)) paintPics(drawHalla(s === ORUM));
   if (s === SEOGWIPO) paintPics(drawFarHalla());
@@ -3366,6 +3451,7 @@ function renderStage() {
 
   if (s === SEO) scene.insertAdjacentHTML('beforeend', SEO_HORSES.map(horseHTML).join('') + TANGERINES.map(tangerineHTML).join(''));
 
+  if (s === 0) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${GDJ_SIGN.x}%;top:${GDJ_SIGN.y}%"><b>⬆ 관덕정</b><i></i></div>`);   // 위쪽 끝으로 가면 비밀 스테이지 관덕정 (모든 난이도)
   if (rpg() && SIGNS[s]) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:clamp(40px,${SIGNS[s].x}%,calc(100% - 40px));top:${SIGNS[s].y}%"><b>${SIGNS[s].text}</b><i></i></div>`);
 
   if (isMid(s)) {   // 중산간 오른쪽 마구간 집: 누르면 문 앞까지 걸어가서 비밀 오두막으로
@@ -3936,6 +4022,8 @@ function edgeNav() {
     return;
   }
   if (S.stage === JUNGMUN) { if (y <= EDGE_TOP) navMove(-1); else if (x >= EDGE_R) navMove(1); return; }   // 중문 입구: 위쪽 끝 = 서귀포 중산간, 오른쪽 끝 = 서귀포 시내
+  if (S.stage === GDJ) { if (y >= EDGE_BOTTOM) exitGwandeok(); return; }   // 관덕정: 아래쪽 끝 = 우리 동네
+  if (S.stage === 0 && y <= EDGE_TOP) { enterGwandeok(); return; }        // 우리 동네 위쪽 끝 = 관덕정
   if (DOWN[S.stage] && y >= EDGE_BOTTOM) { goDown(); return; }
   if (x <= EDGE_L) navMove(-1);
   else if (x >= EDGE_R) navMove(1);
@@ -4033,6 +4121,7 @@ function placeCoins(s) {
     : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
   const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || isHalla(s)) && !offWalls(s, p.y);
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
+  if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
   if (s === 0) things.push(S.coatItem);
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
@@ -4606,6 +4695,7 @@ function navMove(dir) {
   if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
   if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else exitWare(); return; }   // 물류창고: 사다리 쪽 버튼 = 중산간 상점, 굴 쪽 버튼 = 제주물류터널
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
+  if (S.stage === GDJ) { exitGwandeok(); return; }   // 관덕정: 어느 버튼이든 우리 동네로
   if (S.stage === SEA2) { if (dir < 0) exitSea(); else goDeep(); return; }   // 바다 속: 이전 = 김녕 바닷가, 다음 = 심해 협곡
   if (S.stage === DEEP) { if (dir < 0) exitDeep(); return; }                 // 심해 협곡: 이전 = 바다 속, 다음 없음
   if (inSeaArea(S.char.y)) { showBubble(...SEA_WALL_MSG); return; }   // 바다에 있을 때는 ◀ ▶ 버튼도 안 됨
@@ -4613,7 +4703,22 @@ function navMove(dir) {
   const ns = nextStage(S.stage, dir);
   if (ns === undefined) return;
   if (count(S.stage) === 0 && !rpg()) { damage(10, '💦 빈손 이동 -10%'); if (!S.running) return; }
-  changeStage(ns, null);
+  changeStage(ns, null, S.stage === JUNGMUN && dir < 0 ? 0 : dir);   // 중문 입구 → 서귀포 중산간은 북쪽(위)으로 가는 길이라 좌우 쏠림 없음
+}
+
+// 비밀 스테이지 1-3 관덕정: 우리 동네 위쪽 끝으로 들어가고, 아래쪽 끝(또는 ◀ ▶ 버튼)으로 나와서 들어간 자리 바로 아래로 돌아감
+function enterGwandeok() {
+  if (!S.running || S.stage !== 0) return;
+  S.gdjX = S.char.x;
+  changeStage(GDJ, null);
+  showBubble('🍃 관덕정', '오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가거나 ▼ 우리 동네로 버튼을 누르면 돌아가요</small>');
+}
+function exitGwandeok() {
+  if (!S.running || S.stage !== GDJ) return;
+  let x = clamp(S.gdjX == null ? 37.5 : S.gdjX, 4, 96);
+  const r = RIVERS.find(v => Math.abs(x - v) < RIVER_HW + 1); if (r != null) x = r + (x < r ? -1 : 1) * (RIVER_HW + 1.5);   // 건천 위에는 내려놓지 않음
+  changeStage(0, zoneOf(x));
+  S.char = { x, y: 37 }; positionChar(); updateHud();
 }
 
 function goDown() {   // 서귀포 중산간·성산 일출봉의 아래쪽 끝이나 ▼ 버튼
@@ -4635,7 +4740,7 @@ function mapMove(ns, dong) {
   changeStage(ns, dong);
 }
 
-function changeStage(ns, dong) {
+function changeStage(ns, dong, side = 0) {   // side: 옆 지역에서 걸어왔을 때 방향 (1 = 서→동, -1 = 동→서, 0 = 그 밖)
   const shopFrom = ns === SHOP && dong != null ? dong : S.shopFrom;   // 상점으로 갈 때 dong은 어느 지역의 상점인지
   const changed = ns !== S.stage || (ns === SHOP && shopFrom !== S.shopFrom);
   S.shopFrom = shopFrom;
@@ -4669,6 +4774,9 @@ function changeStage(ns, dong) {
     S.char = { x: 50, y: 88 };
     if (ns === ORUM && rpg()) S.char.x = from === SEO ? 60 : 40;   // 붉은오름: 가운데 건천을 피해 들어온 쪽 강둑에서 시작
   }
+  if (ns === GDJ) S.char = { x: 50, y: 90 };   // 관덕정: 남쪽(아래) 끝에서 들어옴
+  // 옆 지역에서 걸어 들어왔으면 들어온 쪽 가장자리에서 시작: 서쪽(왼쪽)에서 왔으면 왼쪽, 동쪽(오른쪽)에서 왔으면 오른쪽
+  if (side && !STAGES[ns].secret) S.char.x = side > 0 ? ENTER_L : ENTER_R;
   if (changed) renderStage(); else { positionChar(); els.target.style.display = 'none'; }
   updateHud();
   if (changed) announceWeather();
@@ -4843,7 +4951,7 @@ function updateHud() {
   else if (S.stage === TUNNEL) setHTML($('#stageName'), '🚚 제주물류터널');
   else setHTML($('#stageName'), `${st.icon} ${stageLabel(S.stage)}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
   if (STAGES[S.stage].secret) {   // 비밀 스테이지: 나가기만 가능 (빈손 패널티 없음)
-    setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기' }[S.stage]);
+    setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기', [GDJ]: '▼ 우리 동네로' }[S.stage]);
     const deepOpen = S.stage === SEA2 && S.talk >= TALKS_FOR_DEEP;   // 해녀와 5번 이야기하면 심해 협곡으로
     setHTML($('#nextBtn'), S.stage === SEA2
       ? (deepOpen ? '다음으로 ▶<small style="color:#2a9d8f">심해 협곡</small>' : `다음으로 ▶<small>해녀와 대화 ${S.talk}/${TALKS_FOR_DEEP}</small>`)
@@ -5422,6 +5530,11 @@ const I18N_EN = [
   [' · 체력이 가득해서 지금은 먹을 수 없어요', ' · HP is full, so you can\'t eat this now'],
   ['🍽️ 두 번 눌러 먹기', '🍽️ Double-tap to eat'],
   ['❤️ 체력이 가득해요', '❤️ Your HP is full'],
+  ['관덕정', 'Gwandeokjeong'],
+  ['⬆ 관덕정', '⬆ Gwandeokjeong'],
+  ['▼ 우리 동네로', '▼ To My Neighborhood'],
+  ['🍃 관덕정', '🍃 Gwandeokjeong'],
+  ['오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가거나 ▼ 우리 동네로 버튼을 누르면 돌아가요</small>', 'A quiet resting place with an old pavilion. The weather never changes here, so it never rains.<br><small>Walk to the bottom edge or press ▼ To My Neighborhood to go back</small>'],
   ['몸국을 뺀 음식은 체력이 가득할 때 먹을 수 없어요.', 'You can\'t eat food other than Momguk when your HP is full.'],
   ['🪨 돌담에 막혔어요', '🪨 Blocked by a stone wall'],
   ['3층에서는 옆 지역으로 갈 수 없어요.<br>계단 등산로로 내려가서 이동하세요.', 'You can\'t go to the next area from level 3.<br>Go down the stair trail first.'],
