@@ -3228,7 +3228,7 @@ function artGwandeok() {
     <rect x="${n1(X(39.6))}" y="${n1(Y(2.9))}" width="${n1(X(20.8))}" height="${n1(Y(1.2))}" rx="${n1(u)}" fill="#2c3036"/>
     <path d="M${n1(X(39.8))} ${n1(Y(3.4))} q${n1(-X(.9))} ${n1(-Y(.4))} ${n1(-X(1))} ${n1(-Y(2))} M${n1(X(60.2))} ${n1(Y(3.4))} q${n1(X(.9))} ${n1(-Y(.4))} ${n1(X(1))} ${n1(-Y(2))}" stroke="#2c3036" stroke-width="${n1(2.2 * u)}" fill="none" stroke-linecap="round"/>
     <rect x="${n1(X(45.6))}" y="${n1(Y(13.4))}" width="${n1(X(8.8))}" height="${n1(Y(3.4))}" rx="${n1(u)}" fill="#2b2420" stroke="#c9a24a" stroke-width="${n1(1.2 * u)}"/>
-    <text x="${n1(X(50))}" y="${n1(Y(15.95))}" text-anchor="middle" font-size="${n1(Y(2.3))}" font-weight="700" fill="#e8d08a" letter-spacing="${n1(1.5 * u)}">觀德亭</text>`;
+    <text x="${n1(X(50))}" y="${n1(Y(15.95))}" text-anchor="middle" font-size="${n1(Y(2.3))}" font-weight="700" fill="#e8d08a" letter-spacing="${n1(1.5 * u)}">관덕정</text>`;
   // 돌하르방: 벙거지 모자, 튀어나온 큰 눈, 배 위에 얹은 두 손 (아래 끝 가운데가 기준점)
   const harubang = (x, y, f) => `<g transform="translate(${n1(X(x))} ${n1(Y(y))}) scale(${n1(k * f * 10) / 10} ${n1(k * 10) / 10})">
     <ellipse cx="2" cy="0" rx="14" ry="3" fill="#3d3424" opacity=".3"/><rect x="-10" y="-6" width="20" height="6" rx="2" fill="#5d5f62"/>
@@ -3451,7 +3451,7 @@ function renderStage() {
 
   if (s === SEO) scene.insertAdjacentHTML('beforeend', SEO_HORSES.map(horseHTML).join('') + TANGERINES.map(tangerineHTML).join(''));
 
-  if (s === 0) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${GDJ_SIGN.x}%;top:${GDJ_SIGN.y}%"><b>⬆ 관덕정</b><i></i></div>`);   // 위쪽 끝으로 가면 비밀 스테이지 관덕정 (모든 난이도)
+  if (s === 0) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${GDJ_SIGN.x}%;top:${GDJ_SIGN.y}%"><b>⬆ 관덕정(쉼터)</b><i></i></div>`);   // 위쪽 끝으로 가면 비밀 스테이지 관덕정 (모든 난이도)
   if (rpg() && SIGNS[s]) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:clamp(40px,${SIGNS[s].x}%,calc(100% - 40px));top:${SIGNS[s].y}%"><b>${SIGNS[s].text}</b><i></i></div>`);
 
   if (isMid(s)) {   // 중산간 오른쪽 마구간 집: 누르면 문 앞까지 걸어가서 비밀 오두막으로
@@ -5531,7 +5531,7 @@ const I18N_EN = [
   ['🍽️ 두 번 눌러 먹기', '🍽️ Double-tap to eat'],
   ['❤️ 체력이 가득해요', '❤️ Your HP is full'],
   ['관덕정', 'Gwandeokjeong'],
-  ['⬆ 관덕정', '⬆ Gwandeokjeong'],
+  ['⬆ 관덕정(쉼터)', '⬆ Gwandeokjeong (Rest Area)'],
   ['▼ 우리 동네로', '▼ To My Neighborhood'],
   ['🍃 관덕정', '🍃 Gwandeokjeong'],
   ['오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가거나 ▼ 우리 동네로 버튼을 누르면 돌아가요</small>', 'A quiet resting place with an old pavilion. The weather never changes here, so it never rains.<br><small>Walk to the bottom edge or press ▼ To My Neighborhood to go back</small>'],
