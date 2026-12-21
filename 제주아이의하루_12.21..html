@@ -417,20 +417,20 @@
   .hotspot { position:absolute; z-index:2; cursor:pointer; border-radius:8px; }   /* 그림 속 누를 수 있는 곳 (집·문) */
   .hotspot.door:hover { background:rgba(255,240,200,.18); outline:2px dashed rgba(255,240,200,.7); }
   /* 키우기: 성산 일출봉 ↔ 서귀포 시내 포탈 (누르거나 앞에서 Z(ㅋ) 키) */
-  .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(46px,7vw,66px); aspect-ratio:1; cursor:pointer;
+  /* 세로로 길쭉한 직사각형 문: 돌 테두리 안에서 빛의 물결이 위로 흐름 */
+  .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(30px,4vw,40px); aspect-ratio:1 / 1.9; cursor:pointer;
             display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .portal i { position:absolute; inset:0; border-radius:50%;
-              background:conic-gradient(from 0deg,#7b5cff,#3fd0ff,#b06bff,#59f0d0,#7b5cff);
-              -webkit-mask:radial-gradient(circle,transparent 26%,#000 30%,#000 62%,transparent 70%); mask:radial-gradient(circle,transparent 26%,#000 30%,#000 62%,transparent 70%);
-              filter:drop-shadow(0 0 6px rgba(120,160,255,.9)); animation:portalSpin 2.4s linear infinite; }
-  .portal i + i { inset:18%; animation-duration:1.5s; animation-direction:reverse; opacity:.85; }
-  .portal s { position:absolute; inset:30%; border-radius:50%; background:radial-gradient(circle,#fff 0,#d9ecff 35%,rgba(150,120,255,.55) 70%,transparent 72%);
+  .portal i { position:absolute; inset:0; border-radius:5px; border:3px solid #4b3d8f;
+              background:linear-gradient(180deg,#7b5cff,#3fd0ff,#b06bff,#59f0d0,#7b5cff) 0 0 / 100% 300%;
+              box-shadow:0 0 10px rgba(120,160,255,.9), inset 0 0 10px rgba(255,255,255,.55); animation:portalFlow 2.4s linear infinite; }
+  .portal i + i { inset:16% 22%; border:none; border-radius:3px; box-shadow:none; opacity:.8; animation-duration:1.5s; animation-direction:reverse; }
+  .portal s { position:absolute; inset:34% 32%; border-radius:4px; background:radial-gradient(ellipse,#fff 0,#d9ecff 40%,rgba(150,120,255,.5) 75%,transparent 80%);
               animation:portalGlow 1.6s ease-in-out infinite alternate; }
   .portal b { position:absolute; top:100%; margin-top:2px; white-space:nowrap; font-size:clamp(10px,1.4vw,13px); font-weight:800; color:#fff;
               background:rgba(70,50,150,.78); padding:1px 7px; border-radius:8px; }
-  .portal:hover i { filter:drop-shadow(0 0 10px rgba(160,190,255,1)); }
-  @keyframes portalSpin { to { transform:rotate(360deg); } }
-  @keyframes portalGlow { from { opacity:.7; transform:scale(.9); } to { opacity:1; transform:scale(1.08); } }
+  .portal:hover i:first-child { box-shadow:0 0 16px rgba(160,190,255,1), inset 0 0 12px rgba(255,255,255,.7); }
+  @keyframes portalFlow { to { background-position:0 300%; } }
+  @keyframes portalGlow { from { opacity:.7; transform:scaleY(.9); } to { opacity:1; transform:scaleY(1.1); } }
   .art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 
   footer { font-size:11px; color:#9a96a6; padding:10px; text-align:center; }
@@ -469,7 +469,7 @@
         • 난이도를 고른 다음 <b>직업</b>을 골라요. 직업마다 특별한 능력이 있어요.<br>
         • 🌶️ <b>매운맛</b>은 재미와 규칙이 거의 같지만 휴지조각 몬스터가 4마리! 누르는 순간 <b>무작위 직업</b>으로 <b>무작위 동네</b>에서 바로 출발해요!<br>
         • 🌱 <b>키우기(RPG)</b>는 재미와 비슷하지만 <b>시간 제한도 퀴즈도 없어요</b>. 하루 10분이 되풀이되고(봄·가을은 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분, 여름은 낮 7분 · 밤 1분, 겨울은 낮 1분 · 밤 7분. 계절은 5일마다 바뀌고 화면 위 막대로 볼 수 있어요. 여름에는 중산간·한라산도 춥지 않고, 겨울에는 중산간·한라산에 비 대신 눈이 와요), 지역을 옮겨 다니면 코인과 휴지조각 몬스터가 다시 생겨요. 몬스터를 주우면 절반의 확률로 1코인! 수집물을 못 찾고 지역을 옮겨도 체력이 줄지 않지만, 관광안내지도로 이동하면 ❤️ -40%! (💳 버스 카드가 있으면 1장을 쓰고 체력은 그대로) 한라산 다음에는 감귤나무가 있는 <b>서귀포 중산간</b>이 있어요. 제주시 중산간 상점에서는 장비와 음식을, 서귀포 중산간 상점에서는 장갑(🧤 몬스터에게 받는 피해 -1% 또는 -2%, 하루에 한 번만 구매)과 음식을 살 수 있고, <b>🎒 가방</b>에서 음식을 먹어요. 🚪 관광 끝내기를 누르면 승리로 점수가 나와요.<br>
-        • 🌱 키우기의 <b>서귀포 중산간</b>에는 공격이 2배 아픈 파란 휴지조각 몬스터가 있어요. (주우면 절반의 확률로 2코인) 서귀포 중산간에 1마리, 중문 입구에 2마리 있는 <b>초록 휴지조각 몬스터</b>는 파란 휴지조각보다 2배 더 아프고(❤️ -20%), 주우면 25% 확률로 5코인을 얻어요. 중문 입구의 🥫 <b>찌그러진 캔 몬스터</b>는 체력이 200%이고 파란 휴지조각만큼 아프며(❤️ -10%), 주우면 절반의 확률로 3코인을 얻어요. 아래쪽 끝으로 가면 <b>중문 입구</b>, 오른쪽 끝으로 가면 <b>남원읍</b>이에요. 두 곳은 춥지 않지만 비가 오면 체력이 2배로 줄어요. 남원읍의 주황색 열매 나무에서는 체력을 10% 회복하는 🍊 감귤을 딸 수 있고, 딴 나무에는 다음 날 저녁에 다시 열려요. 남원읍의 오른쪽 끝으로 가면 <b>성산 일출봉</b> 바닷가예요. 바다와 해안도로 규칙은 김녕 바닷가와 같고, 여기도 비가 오면 체력이 2배로 줄어요. 중문 입구의 오른쪽 끝이나 성산 일출봉의 아래쪽 끝으로 가면 <b>서귀포 시내</b>예요. 이곳도 비가 오면 체력이 2배로 줄어요. 서귀포 시내의 의자 가까이에 있으면 10초마다 체력이 5% 회복돼요. (우산 제작자는 이 네 곳에서 2배로 회복해요)<br>
+        • 🌱 키우기의 <b>서귀포 중산간</b>에는 공격이 2배 아픈 파란 휴지조각 몬스터가 있어요. (주우면 절반의 확률로 2코인) 서귀포 중산간에 1마리, 중문 입구에 2마리 있는 <b>초록 휴지조각 몬스터</b>는 파란 휴지조각보다 2배 더 아프고(❤️ -20%), 주우면 25% 확률로 5코인을 얻어요. 중문 입구의 🥫 <b>찌그러진 캔 몬스터</b>는 체력이 200%이고 파란 휴지조각만큼 아프며(❤️ -10%), 주우면 절반의 확률로 3코인을 얻어요. 아래쪽 끝으로 가면 <b>중문 입구</b>, 오른쪽 끝으로 가면 <b>남원읍</b>이에요. 두 곳은 춥지 않지만 비가 오면 체력이 2배로 줄어요. 남원읍의 주황색 열매 나무에서는 체력을 10% 회복하는 🍊 감귤을 딸 수 있고, 딴 나무에는 다음 날 저녁에 다시 열려요. 남원읍의 오른쪽 끝으로 가면 <b>성산 일출봉</b> 바닷가예요. 바다와 해안도로 규칙은 김녕 바닷가와 같고, 여기도 비가 오면 체력이 2배로 줄어요. 중문 입구의 오른쪽 끝으로 가거나 성산 일출봉의 포탈을 타면 <b>서귀포 시내</b>예요. 이곳도 비가 오면 체력이 2배로 줄어요. 서귀포 시내의 의자 가까이에 있으면 10초마다 체력이 5% 회복돼요. (우산 제작자는 이 네 곳에서 2배로 회복해요)<br>
         • 🌱 키우기에서는 비가 <b>두 지역</b>에 함께 내리고 함께 그쳐요.<br>
         • 🏪 키우기의 상점은 <b>낮과 저녁에만</b> 열어요. 밤과 아침에는 들어갈 수 없고, 상점 안에 있을 때 밤이 되면 밖으로 나가게 돼요. 밤이 되기 10초 전에 알려 줘요.<br>
         • 🌱 키우기에서는 아침이 시작될 때마다 코인을 자동으로 <b>기부</b>해요. 50개 이상이면 10개, 30~49개면 3개, 10~29개면 1개이고, 9개 이하면 기부하지 않아요.<br>
@@ -765,11 +765,11 @@ const JUNGMUN = 9, NAMWON = 10, SEONGSAN = 11, SEOGWIPO = 12;   // 6스테이지
 function isCoast(s) { return s === 1 || s === SEONGSAN; }   // 바다·해안도로 규칙이 있는 곳
 function isMid(s) { return s === 2 || s === SEO; }                          // 제주시·서귀포 중산간: 돌담, 추위, 오두막, 상점이 같음
 function mainStages() { return rpg() ? [0, 1, 2, 3, ORUM, SEO, JUNGMUN, NAMWON, SEONGSAN, SEOGWIPO] : [0, 1, 2, 3]; }  // 비밀이 아닌 지역 모두 (비가 올 수 있는 곳)
-const DOWN = { [SEO]: JUNGMUN, [SEONGSAN]: SEOGWIPO };   // 아래쪽 끝으로 가는 지역
+const DOWN = { [SEO]: JUNGMUN };   // 아래쪽 끝으로 가는 지역 (성산 일출봉 아래쪽은 보이지 않는 벽: 서귀포 시내는 포탈로만)
 // 이전(-1)·다음(1) 지역. 아래쪽으로 가는 길은 DOWN에 따로 있음
 function nextStage(s, dir) {
   if (s === JUNGMUN) return dir < 0 ? SEO : SEOGWIPO;
-  if (s === SEOGWIPO) return dir < 0 ? JUNGMUN : SEONGSAN;
+  if (s === SEOGWIPO) return dir < 0 ? JUNGMUN : undefined;   // 서귀포 시내 오른쪽은 보이지 않는 벽: 성산 일출봉은 포탈로만
   if (s === NAMWON) return dir < 0 ? SEO : SEONGSAN;
   if (s === SEONGSAN) return dir < 0 ? NAMWON : undefined;
   if (s === SEO) return dir < 0 ? ORUM : NAMWON;
@@ -2342,6 +2342,7 @@ function cityShopCheck() {   // 집 가까이 가면 상점으로. 막 나왔을
 /* ---------------- 키우기: 성산 일출봉 오른쪽 끝 ↔ 서귀포 시내 도로 오른편 포탈 ---------------- */
 // 포탈을 누르거나 포탈 앞에서 Z(ㅋ) 키를 누르면 반대쪽 포탈 앞(왼쪽 옆)으로 건너감. 두 곳 모두 오른쪽 끝은 넓히지 않아서 포탈에 가다가 옆 지역으로 넘어가지 않음
 const PORTALS = { [SEONGSAN]: { x: 92, y: 90, to: SEOGWIPO }, [SEOGWIPO]: { x: 91, y: 56.3, to: SEONGSAN } };   // 서귀포 시내: 찻길(y 51.7~60.8) 위
+const PORTAL_WALL_MSG = ['🚧 더 갈 수 없어요', '성산 일출봉과 서귀포 시내는 🌀 포탈로만 오갈 수 있어요.'];
 const PORTAL_REACH = 50, PORTAL_STAND = 6;   // 포탈에서 이만큼(px) 안이면 Z(ㅋ)로 건너감 · 건너온 뒤 서는 자리(포탈 왼쪽 x%)
 const SEONGSAN_SIGN = { x: 82, y: 95 };      // 성산 일출봉 오른쪽 끝 "서귀포시 ➡" 표지판 (기둥 아래 끝, 아래쪽 해안도로 밑의 모래밭)
 function nearPortal() { const p = PORTALS[S.stage]; return !!p && pxDist(S.char, p, scene.clientWidth, scene.clientHeight) <= PORTAL_REACH; }
@@ -4046,6 +4047,7 @@ function walk(step) {
 // 화면 끝까지 걸어가면 스테이지 이동: 왼쪽 끝 = 이전, 오른쪽 끝 = 다음 (이동 버튼은 없음)
 // 바다 속(2-1)·심해 협곡(2-2)은 맨 위로 올라가면 이전, 2-1의 오른쪽 끝은 해녀와 5번 대화한 뒤 심해 협곡으로
 // 이동 버튼이 없어서 양 옆 끝은 처음(2.5%)의 2배 넓이로 알아챔. 단, 성산 일출봉·서귀포 시내의 오른쪽 끝은 포탈이 가까워서 그대로 둠
+// (성산 일출봉 오른쪽 끝은 갈 곳이 없고, 서귀포 시내 오른쪽 끝은 보이지 않는 벽이라 안내 말풍선만 띄움)
 const EDGE_L = 5, EDGE_R = 95, EDGE_R_NARROW = 97.5, EDGE_TOP = 33, EDGE_BOTTOM = 96.5;
 function edgeR(s = S.stage) { return s === SEONGSAN || s === SEOGWIPO ? EDGE_R_NARROW : EDGE_R; }
 // 김녕 바닷가의 바다 부분은 양 끝에 투명 벽이 있어 옆 지역으로 못 나감 (모래사장에서만 이동)
@@ -4064,6 +4066,8 @@ function edgeNav() {
   if (S.stage === GDJ) { if (y >= EDGE_BOTTOM) exitGwandeok(); return; }   // 관덕정: 아래쪽 끝 = 우리 동네
   if (S.stage === 0 && y <= EDGE_TOP) { enterGwandeok(); return; }        // 우리 동네 위쪽 끝 = 관덕정
   if (DOWN[S.stage] && y >= EDGE_BOTTOM) { goDown(); return; }
+  // 보이지 않는 벽: 성산 일출봉 아래쪽 전체, 서귀포 시내 오른쪽 전체 (둘 사이는 포탈로만 오감)
+  if ((S.stage === SEONGSAN && y >= EDGE_BOTTOM) || (S.stage === SEOGWIPO && x >= EDGE_R)) { blockedBubble(...PORTAL_WALL_MSG); return; }
   if (x <= EDGE_L) navMove(-1);
   else if (x >= EDGE_R) navMove(1);
 }
@@ -4763,7 +4767,7 @@ function exitGwandeok() {
   S.char = { x, y: 37 }; positionChar(); updateHud();
 }
 
-function goDown() {   // 서귀포 중산간·성산 일출봉의 아래쪽 끝이나 ▼ 버튼
+function goDown() {   // 서귀포 중산간의 아래쪽 끝 → 중문 입구
   if (!S.running || S.paused || S.inQuiz || !DOWN[S.stage]) return;
   if (inSeaArea(S.char.y)) { showBubble(...SEA_WALL_MSG); return; }   // 바다에 있을 때는 ◀ ▶ 버튼처럼 안 됨
   changeStage(DOWN[S.stage], null);
@@ -4811,7 +4815,6 @@ function changeStage(ns, dong, side = 0) {   // side: 옆 지역에서 걸어왔
     S.char = { x: 50, y: 50 };
   } else if (ARRIVE[ns]) {
     S.char = { ...ARRIVE[ns] };
-    if (ns === SEOGWIPO && from === SEONGSAN) S.char.x = 91;   // 성산 일출봉에서 오면 오른쪽에서 시작
   } else {
     S.char = { x: 50, y: 88 };
     if (ns === ORUM && rpg()) S.char.x = from === SEO ? 60 : 40;   // 붉은오름: 가운데 건천을 피해 들어온 쪽 강둑에서 시작
@@ -5223,7 +5226,7 @@ const I18N_BLOCKS = {
         • Choose a difficulty, then choose a <b>job</b>. Every job has a special ability.<br>
         • 🌶️ <b>Spicy</b> has almost the same rules as Fun, but there are 4 Tissue Scrap monsters! The moment you press it, you start right away with a <b>random job</b> in a <b>random neighborhood</b>!<br>
         • 🌱 <b>Grow (RPG)</b> is like Fun, but <b>there's no time limit and no quiz</b>. A 10-minute day repeats (Spring and Autumn: Day 5 min · Evening 1 min · Night 3 min · Morning 1 min; Summer: Day 7 min · Night 1 min; Winter: Day 1 min · Night 7 min. The season changes every 5 days — watch the bar at the top. In Summer the Highlands and Hallasan aren't cold; in Winter it snows instead of rains there). Every time you move to another area, coins and Tissue Scrap monsters appear again. Pick up a monster for a 50% chance of 1 coin! Leaving an area without finding collectibles doesn't cost HP, but traveling with the Tourist Map costs ❤️ -40%! (With a 💳 Bus Card, you use 1 card and keep your HP.) After Hallasan comes the <b>Seogwipo Highlands</b> with tangerine trees. The Jeju-si Highlands Shop sells gear and food; the Seogwipo Highlands Shop sells gloves (🧤 -1% or -2% damage from monsters, once a day) and food. Eat food from your <b>🎒 Bag</b>. Press 🚪 End Tour to win and see your score.<br>
-        • 🌱 In Grow mode, the <b>Seogwipo Highlands</b> have Blue Tissue Scrap monsters that hit twice as hard (50% chance of 2 coins when picked up). The <b>Green Tissue Scrap monsters</b> — 1 in the Seogwipo Highlands and 2 at the Jungmun Entrance — hit twice as hard as the blue ones (❤️ -20%) and give 5 coins 25% of the time. The 🥫 <b>Crushed Can monster</b> at the Jungmun Entrance has 200% HP and hits as hard as a Blue Tissue Scrap (❤️ -10%), with a 50% chance of 3 coins. Go to the bottom edge for the <b>Jungmun Entrance</b>, or the right edge for <b>Namwon-eup</b>. Neither is cold, but rain drains HP twice as fast there. In Namwon-eup you can pick 🍊 tangerines (+10% HP) from the orange fruit trees; a picked tree grows fruit again the next evening. Go to the right edge of Namwon-eup for the <b>Seongsan Ilchulbong</b> beach. Its sea and coastal road rules are the same as Gimnyeong Beach, and rain drains HP twice as fast here too. Go to the right edge of the Jungmun Entrance or the bottom edge of Seongsan Ilchulbong for <b>Downtown Seogwipo</b>. Rain drains HP twice as fast here too. Stay near a bench in Downtown Seogwipo to heal 5% HP every 10 seconds. (The Umbrella Maker heals twice as much in these four places.)<br>
+        • 🌱 In Grow mode, the <b>Seogwipo Highlands</b> have Blue Tissue Scrap monsters that hit twice as hard (50% chance of 2 coins when picked up). The <b>Green Tissue Scrap monsters</b> — 1 in the Seogwipo Highlands and 2 at the Jungmun Entrance — hit twice as hard as the blue ones (❤️ -20%) and give 5 coins 25% of the time. The 🥫 <b>Crushed Can monster</b> at the Jungmun Entrance has 200% HP and hits as hard as a Blue Tissue Scrap (❤️ -10%), with a 50% chance of 3 coins. Go to the bottom edge for the <b>Jungmun Entrance</b>, or the right edge for <b>Namwon-eup</b>. Neither is cold, but rain drains HP twice as fast there. In Namwon-eup you can pick 🍊 tangerines (+10% HP) from the orange fruit trees; a picked tree grows fruit again the next evening. Go to the right edge of Namwon-eup for the <b>Seongsan Ilchulbong</b> beach. Its sea and coastal road rules are the same as Gimnyeong Beach, and rain drains HP twice as fast here too. Go to the right edge of the Jungmun Entrance, or take the portal at Seongsan Ilchulbong, for <b>Downtown Seogwipo</b>. Rain drains HP twice as fast here too. Stay near a bench in Downtown Seogwipo to heal 5% HP every 10 seconds. (The Umbrella Maker heals twice as much in these four places.)<br>
         • 🌱 In Grow mode, rain falls on <b>two areas</b> at once and stops in both at once.<br>
         • 🏪 In Grow mode, shops are open <b>only during the Day and Evening</b>. You can't enter at Night or in the Morning, and if Night comes while you're inside, you'll be sent out. You'll be warned 10 seconds before Night.<br>
         • 🌱 In Grow mode, you automatically <b>donate</b> coins every Morning: 10 coins if you have 50 or more, 3 if you have 30–49, 1 if you have 10–29, and nothing if you have 9 or fewer.<br>
@@ -5746,6 +5749,8 @@ const I18N_EN = [
   ['<small>해녀와 대화 {0}/{1}</small>', '<small>Talk with the haenyeo {0}/{1}</small>'],
   ['서귀포시 ➡', 'Seogwipo-si ➡'],
   ['🌀 포탈', '🌀 Portal'],
+  ['🚧 더 갈 수 없어요', '🚧 You can\'t go any farther'],
+  ['성산 일출봉과 서귀포 시내는 🌀 포탈로만 오갈 수 있어요.', 'You can only travel between Seongsan Ilchulbong and Seogwipo City by 🌀 portal.'],
   ['🌀 서귀포 시내로 왔어요', '🌀 You arrived in Seogwipo City'],
   ['🌀 성산 일출봉으로 왔어요', '🌀 You arrived at Seongsan Ilchulbong'],
   ['포탈 앞에서 Z(ㅋ) 키를 누르거나 포탈을 누르면 다시 돌아갈 수 있어요.', 'Press Z(ㅋ) in front of the portal or tap it to go back.'],
