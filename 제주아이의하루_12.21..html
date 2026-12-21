@@ -5105,7 +5105,7 @@ const COIN_SVG = `<svg class="coin-svg" viewBox="0 0 20 20" aria-label="코인">
 function coinCount(s) { return s === DEEP ? 10 : s === WARE ? 3 : 2; }   // 물류창고에는 코인 3개가 진열돼 있음
 // 나무·건물이 놓인 뒤에 부름. 강·도로·돌담·절벽과 다른 물건을 피해 무작위 자리에 놓음
 function placeCoins(s) {
-  if (s === GDJ) return [];   // 관덕정은 쉼터라 코인이 없음 (모든 난이도)
+  if (s === GDJ || s === BAKERY) return [];   // 관덕정은 쉼터, 빵집은 가게라 코인이 없음
   if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
   const W = scene.clientWidth, H = scene.clientHeight, indoor = inCabinRooms(s) || s === SHOP || s === WARE || s === BAKERY;
   const box = s === BAKERY ? { x0: 22, x1: 62, y0: 74, y1: 92 } : indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
@@ -6116,8 +6116,8 @@ function placeName() {
    브라우저 탭의 임시 저장소(sessionStorage)에만 둠: 새로고침해도 남지만, 탭·브라우저를 닫거나 캐시(사이트 데이터)를 지우거나
    컴퓨터를 다시 켜면 사라짐. 컴퓨터의 파일(localStorage·쿠키 등)이나 서버에는 절대 보내지 않음 */
 const MEMORY_KEY = 'jeju-travel-memory';
-// 저장하지 않는 잠깐의 상태: 걷던 목적지, 점프, 벌떼, 위험 유예, 퀴즈 (불러오면 모두 없는 채로 시작)
-const MEMORY_RESET = { target: null, pending: null, path: null, jump: null, bees: null, danger: null, quiz: null, inQuiz: false, fast: false };   // 2배속도 끈 채로 이어서 함
+// 저장하지 않는 잠깐의 상태: 걷던 목적지, 점프, 벌떼, 위험 유예, 퀴즈, 감귤빵의 맛있음 남은 시간 (불러오면 모두 없는 채로 시작)
+const MEMORY_RESET = { target: null, pending: null, path: null, jump: null, bees: null, danger: null, quiz: null, inQuiz: false, fast: false, yumT: 0, yumAcc: 0 };   // 2배속도 끈 채로 이어서 함
 function memoryRead() {
   try { const m = JSON.parse(sessionStorage.getItem(MEMORY_KEY)); return m && m.state && m.state.diff === 'rpg' ? m : null; }
   catch { return null; }
@@ -6144,6 +6144,7 @@ function memoryLoad() {
   // 새 지역(오두막 침실·2층·뒷마당)이 생기기 전에 저장한 기억도 이어서 할 수 있게 빈 자리를 채움
   while (S.stages.length < STAGES.length) S.stages.push({ items: [] });
   while (S.coinItems.length < STAGES.length) S.coinItems.push([]);
+  S.coinItems[BAKERY] = [];   // 빵집에는 코인이 없음 (코인이 있던 때 저장한 기억도)
   held.clear(); muted.clear();
   $('#bagBtn').hidden = false;
   $('#dogamBtn').hidden = false;
