@@ -1822,9 +1822,29 @@ function dirtRoad(W, H, x0, x1, sd, fill) {
     `<path d="${edge(-1, 0)}" stroke="#6e8f3a" stroke-width="${n1(1.6 * u)}" fill="none" opacity=".45"/>` + pebbles;   // 위쪽 풀 가장자리
 }
 // 중산간 목장의 사실적인 풍경. 마구간(문 앞 CABIN_DOOR)과 울타리는 예전과 같은 자리. 서귀포 쪽은 한라산 능선과 언덕의 감귤밭이 보임
+// 키우기의 겨울: 제주시·서귀포 중산간(과 한씨네 오두막 뒷마당)의 풀밭에 눈이 살짝 덮임
+function snowyGround(s = S.stage) { return rpg() && season().id === 'winter' && (isMid(s) || s === YARD); }
+// 풀밭 위에 얇게 내린 눈: 옅은 흰 막 + 군데군데 쌓인 눈더미(아래에 푸른 그늘) + 반짝이는 눈 알갱이. top: 풀밭이 시작되는 y
+function snowCover(W, H, top, sd, u = H / 480, sx = 1) {
+  const n1 = v => +v.toFixed(1), R = i => prand(sd + i + 31000);
+  let g = `<defs><linearGradient id="snowfade" x2="0" y2="1"><stop offset="0" stop-color="#f4f8fc" stop-opacity=".55"/><stop offset=".35" stop-color="#eef4fa" stop-opacity=".32"/><stop offset="1" stop-color="#e8f0f8" stop-opacity=".26"/></linearGradient></defs>
+    <rect y="${n1(top)}" width="${W}" height="${n1(H - top)}" fill="url(#snowfade)"/>`;
+  for (let i = 0; i < 64; i++) {
+    const y = top + (H - top) * Math.pow(R(i), .8), k = .35 + (y / H - .35) * 1.6, x = R(i + 100) * W;
+    const rx = (22 + R(i + 200) * 64) * k * sx, ry = (2.6 + R(i + 300) * 6) * k * u;
+    g += `<ellipse cx="${n1(x + rx * .06)}" cy="${n1(y + ry * .35)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="#b9cadb" opacity=".45"/>`
+      + `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx * .97)}" ry="${n1(ry * .9)}" fill="#f6f9fc" opacity="${(.72 + R(i + 400) * .2).toFixed(2)}"/>`
+      + `<ellipse cx="${n1(x - rx * .25)}" cy="${n1(y - ry * .3)}" rx="${n1(rx * .45)}" ry="${n1(ry * .3)}" fill="#fff" opacity=".8"/>`;
+  }
+  for (let i = 0; i < Math.round(W / 5); i++) {   // 풀 사이사이의 작은 눈
+    const y = top + (H - top) * R(i + 600);
+    g += `<circle cx="${n1(R(i + 700) * W)}" cy="${n1(y)}" r="${n1((.6 + R(i + 800) * 1.1) * (.5 + y / H))}" fill="#fff" opacity=".85"/>`;
+  }
+  return g;
+}
 function artPasture() {
   const [W, H] = sceneSize(), n1 = v => +v.toFixed(1), seo = S.stage === SEO, sd = seo ? 12500 : 12000, hz = H * 0.315, u = H / 480, sx = clamp(W / 956, .55, 1);
-  const wet = raining(S.stage);
+  const wet = raining(S.stage), snowy = snowyGround();
   let clouds = '';
   if (!wet) [[.1, .42, .9], [.4, .6, 1.1], [.63, .3, 1.35], [.93, .4, 1.1]].forEach(([x, y, k], i) => {   // 뭉게구름
     // 맑은 날: 구름마다 왼쪽에서 오른쪽으로 천천히 흘러가고, 오른쪽 끝을 지나면 왼쪽에서 다시 나옴 (큰 구름일수록 조금 빠름)
@@ -1878,7 +1898,7 @@ function artPasture() {
     patches += `<ellipse cx="${n1(prand(sd + i + 900) * W)}" cy="${n1(y)}" rx="${n1((30 + prand(sd + i + 1000) * 80) * k * sx)}" ry="${n1((4 + prand(sd + i + 1100) * 9) * k * u)}" fill="${['#c3d27c', '#5f8c38', '#8fb04c', '#517c31'][i % 4]}" opacity="${i % 2 ? .2 : .26}"/>`;
   }
   for (let i = 0; i < Math.round(W / 8); i++) {
-    const fy = .69 + prand(sd + i + 1300) * .3; if (onMidRoad(fy * 100)) continue;   // 흙길 위에는 꽃이 없음
+    const fy = .69 + prand(sd + i + 1300) * .3; if (snowy || onMidRoad(fy * 100)) continue;   // 흙길 위·겨울에는 꽃이 없음
     flowers += `<circle cx="${n1(prand(sd + i + 1200) * W)}" cy="${n1(H * fy)}" r="${n1(.8 + prand(sd + i + 1400) * .7)}" fill="${['#f7e27a', '#fff', '#f7e27a', '#d9c4ee'][i % 4]}" opacity=".9"/>`;
   }
   const tuft = (x, y, h, i, cs) => {
@@ -1889,7 +1909,7 @@ function artPasture() {
   for (let i = 0; i < Math.round(46 * sx + 14); i++) {
     const y = H * (i % 4 ? .7 + prand(sd + i + 1600) * .29 : .52 + prand(sd + i + 1600) * .065);
     if (onMidRoad(y / H * 100)) continue;   // 흙길 위에는 풀포기가 없음
-    tufts += tuft(prand(sd + i + 1500) * W, y, (6 + (y / H - .5) * 14) * u, i, ['#45702a', '#93b64e']);
+    tufts += tuft(prand(sd + i + 1500) * W, y, (6 + (y / H - .5) * 14) * u, i, snowy ? ['#6b6a3c', '#b3a971'] : ['#45702a', '#93b64e']);   // 겨울: 눈 위로 삐죽 나온 마른 풀
   }
   for (let i = 0; i < Math.round(W / 13); i++) tufts += tuft((i + prand(sd + i + 1700)) * 13, H * .682 + prand(sd + i + 1750) * 3, (5 + prand(sd + i + 1800) * 5) * u, i + 300, ['#4c772d', '#86a947']);   // 돌담 아래 풀
   for (let i = 0; i < 14; i++) {   // 억새
@@ -1940,7 +1960,7 @@ function artPasture() {
     <pattern id="pgrass" width="52" height="40" patternUnits="userSpaceOnUse">${Array.from({ length: 120 }, (_, i) => `<path d="M${n1(prand(i + 12900) * 51)} ${n1(4 + prand(i + 13000) * 35)} l${n1(prand(i + 13100) * 2 - 1)} -3.2" stroke="${['#4f7a2d', '#b4cb6c', '#648f39'][i % 3]}" stroke-width=".8" opacity=".55"/>`).join('')}</pattern></defs>
     ${clouds}${ridge(far, seo ? 1.4 : 3, sd + 3000, 'url(#pfar)')}${ridge(mid, 2, sd + 3200, 'url(#pmid)')}${slopes}${ridge(near, .6, sd + 3400, 'url(#pnear)')}${orchard}${woods}
     <path d="M0 ${n1(H * .37)} Q${n1(W * .3)} ${n1(H * .345)} ${n1(W * .55)} ${n1(H * .365)} T${W} ${n1(H * .36)} V${H} H0 Z" fill="url(#pmead)"/>${cows}${patches}
-    <rect y="${n1(H * .4)}" width="${W}" height="${n1(H * .6)}" fill="url(#pgrass)"/>${road}${path}${stones}
+    <rect y="${n1(H * .4)}" width="${W}" height="${n1(H * .6)}" fill="url(#pgrass)"/>${road}${path}${stones}${snowy ? snowCover(W, H, H * .365, sd, u, sx) : ''}
     ${seo ? '' : silo}${mill}${barn}${bale(W * .735, H * .445, 9 * u)}${bale(W * .752, H * .462, 11 * u)}
     ${fence}${silver}${flowers}${tufts}</svg>`;
 }
@@ -3805,7 +3825,7 @@ function artYard() {
     <path d="M300 250 Q480 168 620 190 Q760 150 1000 214 V300 H300 Z" fill="#9db7c9" opacity=".85"/>
     <path d="M300 268 Q420 226 540 250 Q640 222 760 246 Q880 228 1000 250 V310 H300 Z" fill="#7fa65a"/>
     <!-- 잔디 마당 -->
-    <rect y="280" width="1000" height="440" fill="url(#ydgrass)"/>
+    <rect y="280" width="1000" height="440" fill="url(#ydgrass)"/>${snowyGround() ? snowCover(1000, 720, 282, 33000, 1.5) : ''}
     ${wall}
     <!-- 텃밭: 나무 두둑 3줄과 작물 -->
     ${bed(470, 960, 318, 24)}${bed(458, 972, 356, 30)}${bed(446, 984, 404, 34)}
@@ -4803,7 +4823,7 @@ const SEASON_MSG = {
   spring: '우리 동네와 중산간의 나무에 분홍 꽃이 피었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.',
   summer: '해가 길어져서 낮이 7분이에요. 저녁·밤·아침은 1분씩이에요.',
   autumn: '우리 동네와 중산간의 나무가 노랗고 갈색으로 물들었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.',
-  winter: '해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간과 한라산에는 비 대신 눈이 내려요.',
+  winter: '해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간의 풀밭에는 눈이 살짝 쌓였고, 중산간과 한라산에는 비 대신 눈이 내려요.',
 };
 function seasonTick() {
   const se = season();
@@ -4811,7 +4831,7 @@ function seasonTick() {
   const first = S.seasonId == null;   // 게임을 시작할 때는 알리지 않음
   S.seasonId = se.id;
   if (first) return;
-  if ([0, 2, SEO].includes(S.stage)) renderStage();
+  if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();
   showBubble(`${se.icon} ${se.name}이 왔어요!`, SEASON_MSG[se.id] + '<br><small>상점은 낮과 저녁에만 열어요.</small>');
 }
 // 숨은 키 M(ㅡ): 시간을 여름 1일째 낮이 시작되는 때로 옮김. 시간은 앞으로만 감 (이번 해의 여름 1일째가 지났으면 다음 해의 여름)
@@ -4824,7 +4844,7 @@ function jumpToSummer() {
   S.clock = d * DAY_CYCLE;
   S.nightWarned = false; S.shopWarned = false; S.shopShut = shopClosed();   // 밤·문 닫기 알림을 새 시각에 맞춤 (아침 알림·기부가 잘못 나오지 않게)
   S.seasonId = season().id;                                                     // 계절 알림 대신 치트키 멘트를 보여 줌
-  if ([0, 2, SEO].includes(S.stage)) renderStage();                             // 나무 색을 여름(초록)으로
+  if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();                             // 나무 색을 여름(초록)으로
   if ($('#mapModal').classList.contains('show')) renderMap();
   updateHud();
   showBubble('벌써 이렇게 따뜻해진다고?', `${season().icon} 여름 1일째 낮이 되었어요. ${SEASON_MSG.summer}`);
@@ -6243,7 +6263,7 @@ const I18N_EN = [
   ['우리 동네와 중산간의 나무에 분홍 꽃이 피었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.', 'Pink flowers bloomed on the trees in My Neighborhood and the Highlands. Day 5 min · Evening 1 min · Night 3 min · Morning 1 min.'],
   ['해가 길어져서 낮이 7분이에요. 저녁·밤·아침은 1분씩이에요.', 'The days got longer, so Day is 7 min. Evening, Night and Morning are 1 min each.'],
   ['우리 동네와 중산간의 나무가 노랗고 갈색으로 물들었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.', 'The trees in My Neighborhood and the Highlands turned yellow and brown. Day 5 min · Evening 1 min · Night 3 min · Morning 1 min.'],
-  ['해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간과 한라산에는 비 대신 눈이 내려요.', 'The days got shorter: Day is 1 min, Night is 7 min. Snow falls instead of rain in the Jeju-si and Seogwipo Highlands and on Hallasan.'],
+  ['해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간의 풀밭에는 눈이 살짝 쌓였고, 중산간과 한라산에는 비 대신 눈이 내려요.', 'The days got shorter: Day is 1 min, Night is 7 min. A light snow covers the meadows of the Jeju-si and Seogwipo Highlands, and snow falls instead of rain there and on Hallasan.'],
   ['{0} {1}이 왔어요!', '{0} {1} is here!'],
   ['<br><small>상점은 낮과 저녁에만 열어요.</small>', '<br><small>Shops are only open during the Day and Evening.</small>'],
   ['벌써 이렇게 따뜻해진다고?', 'It\'s getting warm already?'],
