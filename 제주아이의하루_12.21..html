@@ -43,6 +43,9 @@
 
   /* 상단 HUD */
   .hud { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin-bottom:8px; }
+  .left-hud { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
+  #saveBtn { padding:5px 11px; font-size:13px; }
+  #saveBtn.nosave { opacity:.5; }   /* 저장할 수 없는 지역(성판악·붉은오름·심해 협곡) */
   .hp-wrap { display:flex; align-items:center; gap:6px; position:relative; flex-wrap:wrap; }
   .hp-bar { width:clamp(80px,16vw,150px); height:16px; background:#e9e4dc; border-radius:9px; overflow:hidden;
             border:2px solid #fff; box-shadow:0 1px 0 rgba(0,0,0,.15); }
@@ -95,7 +98,8 @@
     .dogam-pic { width:40px; }
     .dogam-info { font-size:12px; line-height:1.45; }
     .dogam-name { font-size:14px; }
-    .hp-wrap { grid-area:hp; gap:2px 4px; }   /* 장비가 많으면 아이콘만 다음 줄로 */
+    .left-hud { grid-area:hp; gap:4px; }
+    .hp-wrap { gap:2px 4px; }   /* 장비가 많으면 아이콘만 다음 줄로 */
     .hp-bar { flex:none; width:64px; height:14px; }
     .hp-text { min-width:38px; font-size:14px; }
     .level { padding:1px 4px; font-size:10px; }
@@ -465,7 +469,7 @@
         <button class="choice btn-teal" data-diff="rpg">🌱 키우기(RPG)<small style="color:#fff">시간 제한 없음<br>낮과 밤을 여행하며 모으고 키워요</small></button>
       </div>
       <button class="memory-btn btn-teal" id="continueBtn">💾 이어서 하기</button>
-      <div class="memory-note" id="memoryNote">💾 <b>여행 기억</b>(🌱 키우기 전용): 자동 저장은 없고, 게임 화면 아래 <b>저장하기</b>를 누를 때만 하나뿐인 여행 기억에 덮어써요. 브라우저에 잠시 보관하는 기억이라 새로고침해도 남지만, 이 컴퓨터의 파일이나 서버에는 저장하지 않아요. 탭·브라우저를 닫거나 캐시를 지우거나 컴퓨터를 다시 켜면 완전히 사라지고, 언제든 직접 삭제할 수 있어요.</div>
+      <div class="memory-note" id="memoryNote">💾 <b>여행 기억</b>(🌱 키우기 전용): 자동 저장은 없고, 게임 화면 왼쪽 위 <b>저장하기</b>를 누를 때만 하나뿐인 여행 기억에 덮어써요. <b>성판악·붉은오름·심해 협곡</b>에서는 저장할 수 없어요. 브라우저에 잠시 보관하는 기억이라 새로고침해도 남지만, 이 컴퓨터의 파일이나 서버에는 저장하지 않아요. 탭 닫기 또는 캐시를 지우거나 컴퓨터를 다시 켜면 완전히 사라지고, 언제든 직접 삭제할 수 있어요.</div>
       <div class="scores" id="scores"></div>
       <button class="howto-btn" id="howtoBtn" aria-expanded="false" aria-controls="howto">📖 게임 방법</button>
       <div class="howto" id="howto" hidden>
@@ -535,6 +539,8 @@
   <!-- 게임 화면 -->
   <section id="gameScreen" class="screen">
     <div class="hud">
+      <div class="left-hud"><!-- 저장하기는 왼쪽 위: 아래의 공격 버튼과 멀리 떨어뜨려 실수로 누르지 않게 -->
+      <button class="btn-teal" id="saveBtn" hidden>💾 저장하기</button>
       <div class="hp-wrap">
         <span id="hpHeart">❤️</span>
         <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
@@ -542,6 +548,7 @@
         <span class="level" id="level" hidden></span>
         <span class="status-icons" id="statusIcons"></span>
         <span class="hp-float" id="hpFloat"></span>
+      </div>
       </div>
       <div class="center-hud">
         <div class="timer" id="timer">☀️ 5:00</div>
@@ -561,7 +568,6 @@
       <div class="nav-mid">
         <div class="stage-name" id="stageName"></div>
         <button class="btn-primary" id="attackBtn" hidden>🧻 공격 (X)</button>
-        <button class="btn-teal" id="saveBtn" hidden>💾 저장하기</button>
       </div>
     </div>
   </section>
@@ -5139,6 +5145,7 @@ function updateHud() {
   $('#attackBtn').disabled = !monsterInReach() && !jellyInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
   $('#saveBtn').hidden = !rpg();                                           // 저장하기는 키우기에서만
   $('#saveBtn').disabled = !canPlay();
+  $('#saveBtn').classList.toggle('nosave', !canSaveHere());           // 성판악·붉은오름·심해 협곡: 흐리게 (누르면 이유를 알려 줌)
   if (els.sky) updateSky();
 }
 $('#attackBtn').onclick = attackMonster;
@@ -5252,8 +5259,11 @@ function memoryRead() {
   try { const m = JSON.parse(sessionStorage.getItem(MEMORY_KEY)); return m && m.state && m.state.diff === 'rpg' ? m : null; }
   catch { return null; }
 }
+const NO_SAVE = [3, ORUM, DEEP];   // 저장할 수 없는 지역: 성판악(키우기의 한라산), 붉은오름, 심해 협곡
+function canSaveHere() { return !NO_SAVE.includes(S.stage); }
 function memorySave() {
   if (!rpg() || !canPlay()) return;
+  if (!canSaveHere()) { blockedBubble('🚫 여기서는 저장할 수 없어요', '성판악·붉은오름·심해 협곡에서는 저장할 수 없어요. 다른 지역으로 옮긴 뒤 저장해 주세요'); return; }
   if (S.danger || S.jump) { blockedBubble('💾 지금은 저장할 수 없어요', '위험에서 벗어나거나 점프가 끝난 뒤에 저장해 주세요'); return; }
   // 그림 요소(el)는 빼고 값만 저장. 그림은 불러올 때 다시 그림
   const state = JSON.parse(JSON.stringify({ ...S, ...MEMORY_RESET }, (k, v) => v instanceof Node ? undefined : v));
@@ -5283,7 +5293,7 @@ function renderMemory() {
   $('#memoryDel').textContent = '🗑️ 삭제하기';
   $('#memoryLoad').disabled = !m;
   $('#memoryDel').disabled = !m;
-  if (!m) { $('#memoryInfo').innerHTML = '아직 저장된 여행 기억이 없어요.<br>🌱 키우기(RPG)를 하다가 화면 아래의 💾 저장하기를 누르면 여기에 남아요.'; return; }
+  if (!m) { $('#memoryInfo').innerHTML = '아직 저장된 여행 기억이 없어요.<br>🌱 키우기(RPG)를 하다가 화면 왼쪽 위의 💾 저장하기를 누르면 여기에 남아요.'; return; }
   const j = JOBS[s.job] || job(), day = Math.floor((s.clock + DAY_CYCLE - NIGHT_TO) / DAY_CYCLE) + 1, t = new Date(m.at);
   const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   $('#memoryInfo').innerHTML = `🌱 키우기 · ${j.icon} ${j.name} · 출발: ${DONGS[s.startDong].name}<br>`
@@ -5469,7 +5479,7 @@ const I18N_BLOCKS = {
         • ⏰ <b>T(ㅅ)</b> · Grow mode: see the round clock even without buying a Watch. The game pauses while you look, and only the T key closes it.<br>
         • 🌻 <b>M(ㅡ)</b> · Grow mode: jump straight to Day 1 of Summer, during the Day. You can't undo it.
       `,
-  memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the bottom of the game screen. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab or browser, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
+  memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the top left of the game screen. You can't save in <b>Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon</b>. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
 };
 ﻿// [?쒓뎅?? ?곸뼱] 吏?(寃뚯엫 ?덉쓽 紐⑤뱺 ?쒓뎅??湲??
 const I18N_EN = [
@@ -6070,7 +6080,9 @@ const I18N_EN = [
   ['💾 여행 기억에서 이어서 해요', '💾 Continuing from your Travel Memory'],
   ['<br>전에 있던 여행 기억은 지금 기억으로 바뀌었어요', '<br>Your previous Travel Memory was replaced with this one'],
   ['여행 {0}일째 · ⭐ 레벨 {1} · ', 'Day {0} · ⭐ Level {1} · '],
-  ['아직 저장된 여행 기억이 없어요.<br>🌱 키우기(RPG)를 하다가 화면 아래의 💾 저장하기를 누르면 여기에 남아요.', 'No Travel Memory saved yet.<br>While playing 🌱 Grow (RPG), press 💾 Save at the bottom of the screen and it will be kept here.'],
+  ['아직 저장된 여행 기억이 없어요.<br>🌱 키우기(RPG)를 하다가 화면 왼쪽 위의 💾 저장하기를 누르면 여기에 남아요.', 'No Travel Memory saved yet.<br>While playing 🌱 Grow (RPG), press 💾 Save at the top left of the screen and it will be kept here.'],
+  ['🚫 여기서는 저장할 수 없어요', "🚫 You can't save here"],
+  ['성판악·붉은오름·심해 협곡에서는 저장할 수 없어요. 다른 지역으로 옮긴 뒤 저장해 주세요', "You can't save in Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon. Move to another area, then save"],
   ['🌱 키우기 · {0} · 출발: {1}<br>', '🌱 Grow · {0} · Start: {1}<br>'],
   ['📅 여행 {0}일째 · ⭐ 레벨 {1} · ❤️ 체력 {2}% · 🪙 {3}코인<br>', '📅 Day {0} · ⭐ Level {1} · ❤️ HP {2}% · 🪙 {3} coins<br>'],
   ['<small>🕒 {0}에 저장함</small>', '<small>🕒 Saved at {0}</small>'],
