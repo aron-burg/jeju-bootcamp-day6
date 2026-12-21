@@ -1431,7 +1431,7 @@ function monKinds(s) {   // 그 지역에 나오는 몬스터들
 
 // 새 게임마다 돌담·나무를 피해 무작위 자리에 생김 (들어오자마자 공격받지 않게 도착 지점 바로 옆도 피함)
 function placeMonsters(s) {
-  const trees = s === 2 ? S.trees : [];
+  const trees = s === 2 ? midTrees() : [];
   const W = scene.clientWidth, H = scene.clientHeight, R = treeR();
   const arrive = s === TUNNEL ? [TUN_L, TUN_R] : s === JUNGMUN ? [ARRIVE[s]] : s === ORUM ? [{ x: 40, y: 88 }, { x: 60, y: 88 }] : [{ x: 50, y: 88 }, CABIN_DOOR, ...(rpg() ? [MID_DOOR] : [])];
   const kinds = monKinds(s);
@@ -1440,7 +1440,8 @@ function placeMonsters(s) {
     minOf(trees.map(q => pxDist(p, q, W, H) - (R + 20))),
     minOf(arrive.map(q => pxDist(p, q, W, H) - (MON_RANGE + 20))),
     minOf(out.map(q => pxDist(p, q, W, H) - 80)),
-    s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 ? (Math.abs(p.x - ORUM_RIVER.rivers[0]) - RIVER_HW - 3) * W / 100 : Infinity   // 붉은오름 건천 안에는 두지 않음
+    s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 ? (Math.abs(p.x - ORUM_RIVER.rivers[0]) - RIVER_HW - 3) * W / 100 : Infinity,   // 붉은오름 건천 안에는 두지 않음
+    isMid(s) && (p.x > CABIN_AREA.x0 - 3 && p.y < CABIN_AREA.y1 + 4 || rpg() && pxDist(p, MID_SHOP, W, H) < bldR() + 44) ? -1e4 : Infinity   // 중산간 오두막·상점 그림 자리에는 두지 않음
   )).map((p, i) => ({ x: p.x, y: p.y, kind: kinds[i], hp: MON_KINDS[kinds[i]].hp || 100, a: rand(0, Math.PI * 2), turn: rand(1.5, 4), cd: MON_FIRST, shot: null }));
 }
 
@@ -1456,26 +1457,66 @@ function renderMonsters() {
   });
 }
 
-// 몸이 돌담이나 나무에 걸치지 않는 자리인지 (계단 등산로 위는 괜찮음)
+// 중산간의 오두막 그림(마구간 집)과 키우기 상점 그림 자리: 몬스터가 들어갈 수 없음. x, y: 몬스터 가운데 (장면 기준 %)
+function monOffLimits(x, y) {
+  if (!isMid(S.stage)) return false;
+  const W = scene.clientWidth, H = scene.clientHeight, mx = 14 / W * 100, my = 16 / H * 100;
+  if (x + mx > CABIN_AREA.x0 && x - mx < CABIN_AREA.x1 && y + my > CABIN_AREA.y0 && y - my < CABIN_AREA.y1) return true;
+  if (!rpg()) return false;
+  const dx = Math.abs(x - MID_SHOP.x) * W / 100, dy = (y - MID_SHOP.y) * H / 100, r = bldR() + 16;   // 상점 아이콘과 그 아래 '상점' 이름표
+  return dx < r && dy > -r && dy < r + 22;
+}
+// 몸이 돌담이나 나무에 걸치지 않고, 오두막·상점 그림 자리도 아닌지 (계단 등산로 위는 괜찮음)
 function monsterFits(x, y) {
   const mx = 12 / scene.clientWidth * 100, my = 14 / scene.clientHeight * 100;
-  return ![[-mx, -my], [mx, -my], [-mx, my], [mx, my]].some(([a, b]) => wallAt(x + a, y + b)) && !hitObstacle(x, y);
+  return ![[-mx, -my], [mx, -my], [-mx, my], [mx, my]].some(([a, b]) => wallAt(x + a, y + b)) && !hitObstacle(x, y) && !monOffLimits(x, y);
 }
 
+// 매운맛·키우기: 밤이 되면 중산간 몬스터가 아이를 천천히 쫓아옴 (아이 걷는 속도의 1/4). 아침(매운맛은 밤이 끝날 일 없음)이 되면 다시 제멋대로 돌아다님
+const MON_CHASE = 1 / 4, MON_CLOSE = 38;   // 속도 비율, 이만큼(px)까지 다가오면 멈춤 (휴지 뭉치는 그대로 던짐)
+function monChasing() { return (S.diff === 'hot' || rpg()) && isMid(S.stage) && isNight(); }
+// 쫓아갈 곳: 사이에 돌담이 있으면 덜 돌아가는 계단 등산로 앞 → 계단 건너편 순서로
+function chaseGoal(m) {
+  const c = S.char;
+  for (const w of walls()) {
+    const up = m.y < w.y0 + (w.y1 - w.y0) / 2, cUp = c.y < w.y0 + (w.y1 - w.y0) / 2, onStair = m.y > w.y0 - 1 && m.y < w.y1 + 1;
+    if (up === cUp && !onStair) continue;
+    const sx = w.stairs.slice().sort((a, b) => Math.abs(m.x - a) + Math.abs(a - c.x) - Math.abs(m.x - b) - Math.abs(b - c.x))[0];
+    if (onStair && Math.abs(m.x - sx) < STAIR_HW) return { x: sx, y: cUp ? w.y0 - 3 : w.y1 + 3, stair: true };   // 계단 위: 아이가 있는 쪽으로 곧장
+    if (up === cUp) continue;
+    if (Math.abs(m.x - sx) > 1) return { x: sx, y: up ? w.y0 - 3 : w.y1 + 3, stair: true };                    // 계단 앞으로
+    return { x: sx, y: up ? w.y1 + 3 : w.y0 - 3, stair: true };                                                // 계단을 건넘
+  }
+  return c;
+}
+// 한 걸음 갈 수 있는 자리 (못 가면 null). 창 크기가 바뀌어 이미 걸쳐 있을 때는 빠져나올 수 있게 돌담만 검사
+function monStep(m, a, len) {
+  const W = scene.clientWidth, H = scene.clientHeight, x = m.x + Math.cos(a) * len * 100 / W, y = m.y + Math.sin(a) * len * 100 / H;
+  const ok = x > 4 && x < 96 && y > (S.stage === TUNNEL ? 46 : 35) && y < 95 && (monsterFits(x, y) || (!monsterFits(m.x, m.y) && !wallAt(x, y)));
+  return ok ? { x, y } : null;
+}
 function moveMonster(m, dt) {
   const W = scene.clientWidth, H = scene.clientHeight;
-  m.turn -= dt;
-  if (m.turn <= 0) { m.a = rand(0, Math.PI * 2); m.turn = rand(1.5, 4); }
-  const x = m.x + Math.cos(m.a) * MON_SPEED * dt * 100 / W, y = m.y + Math.sin(m.a) * MON_SPEED * dt * 100 / H;
-  // 창 크기가 바뀌어 이미 걸쳐 있을 때는 빠져나올 수 있게 돌담만 검사
-  const ok = x > 4 && x < 96 && y > (S.stage === TUNNEL ? 46 : 35) && y < 95 && (monsterFits(x, y) || (!monsterFits(m.x, m.y) && !wallAt(x, y)));
-  if (!ok) {
-    m.a = rand(0, Math.PI * 2);   // 막히면 다른 방향으로
-    m.x = clamp(m.x, 4.1, 95.9); m.y = clamp(m.y, 35.1, 94.9);
-    return;
+  let p = null;
+  if (monChasing()) {
+    const g = chaseGoal(m), dx = (g.x - m.x) * W / 100, dy = (g.y - m.y) * H / 100;
+    if (!g.stair && Math.hypot(dx, dy) < MON_CLOSE) return;   // 충분히 가까움
+    const a0 = Math.atan2(dy, dx), len = SPEED * speedMul() * MON_CHASE * dt;
+    for (const d of [0, 35, -35, 70, -70, 110, -110]) { p = monStep(m, a0 + d * Math.PI / 180, len); if (p) { m.a = a0 + d * Math.PI / 180; break; } }   // 막히면 옆으로 비껴 감
+    m.turn = rand(1.5, 4);
+    if (!p) return;
+  } else {
+    m.turn -= dt;
+    if (m.turn <= 0) { m.a = rand(0, Math.PI * 2); m.turn = rand(1.5, 4); }
+    p = monStep(m, m.a, MON_SPEED * dt);
+    if (!p) {
+      m.a = rand(0, Math.PI * 2);   // 막히면 다른 방향으로
+      m.x = clamp(m.x, 4.1, 95.9); m.y = clamp(m.y, 35.1, 94.9);
+      return;
+    }
   }
-  m.x = x; m.y = y;
-  m.el.style.left = x + '%'; m.el.style.top = y + '%';
+  m.x = p.x; m.y = p.y;
+  m.el.style.left = p.x + '%'; m.el.style.top = p.y + '%';
 }
 
 // 아이와 몬스터가 dist(px) 안에 있고 사이에 돌담이 없는지
