@@ -4115,6 +4115,7 @@ const COIN_SVG = `<svg class="coin-svg" viewBox="0 0 20 20" aria-label="코인">
 function coinCount(s) { return s === DEEP ? 10 : s === WARE ? 3 : 2; }   // 물류창고에는 코인 3개가 진열돼 있음
 // 나무·건물이 놓인 뒤에 부름. 강·도로·돌담·절벽과 다른 물건을 피해 무작위 자리에 놓음
 function placeCoins(s) {
+  if (s === GDJ) return [];   // 관덕정은 쉼터라 코인이 없음 (모든 난이도)
   if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
   const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
