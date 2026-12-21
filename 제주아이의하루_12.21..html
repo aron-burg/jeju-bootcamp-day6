@@ -57,6 +57,7 @@
   .level small { display:block; font-size:10px; }
   .vinyl { filter:grayscale(1) brightness(1.9) drop-shadow(0 0 1px #4d6b80); opacity:.8; }   /* 비닐장갑: 하얗고 비치는 장갑 */
   .choco-g { display:inline-block; filter:hue-rotate(105deg) saturate(1.3); }   /* 녹차맛 초콜릿: 초록 포장 */
+  .cflower { width:1.1em; height:1.1em; vertical-align:-.18em; }   /* 백년초 꽃 그림 */
   .momguk-w { display:inline-block; filter:grayscale(1) brightness(1.45) contrast(.95); }   /* 몸국: 하얀 국 */
   .gold { display:inline-block; filter:sepia(1) saturate(4) hue-rotate(-8deg) brightness(1.15) drop-shadow(0 0 4px #ffd75e); }   /* 탐나는 집게: 금빛으로 빛나는 집게 */
   .status-icons { font-size:20px; letter-spacing:2px; }
@@ -835,6 +836,8 @@ const STAGES = [
   { name:'한씨네 오두막 뒷마당', icon:'🥬', label:'5-4', secret:true, ground:'transparent', art:'yard', decor:[], items:[] },
   // 비밀 스테이지 9-2 빵집 (키우기에만): 서귀포 시내 '빵집' 간판 가게 안. 왼쪽 문으로 드나들고, 안쪽(오른쪽) 의자는 가게를 산 뒤에만 쓸 수 있음
   { name:'빵집', icon:'🥐', label:'9-2', secret:true, ground:'transparent', art:'bakery', decor:[], items:[] },
+  // 비밀 스테이지 9-3 꽃집 (키우기에만): 서귀포 시내 '꽃집' 간판 가게 안. 왼쪽 문으로 드나듦
+  { name:'꽃집', icon:'💐', label:'9-3', secret:true, ground:'transparent', art:'flower', decor:[], items:[] },
 ];
 const GDJ = 16;                         // 비밀 스테이지 1-3 관덕정 번호
 const GDJ_SIGN = { x: 31.5, y: 41 };    // 우리 동네 위쪽의 "⬆ 관덕정" 표지판 (기둥 아래 끝, 장면 기준 %)
@@ -887,7 +890,7 @@ const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
 const SHOP_IN = { x: 13, y: 76 };      // 상점 안 출입문 앞
-function floorTop() { return inCabinRooms() || S.stage === SHOP || S.stage === WARE || S.stage === BAKERY ? 64 : S.stage === YARD ? 63 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
+function floorTop() { return inCabinRooms() || S.stage === SHOP || S.stage === WARE || inTownShop() ? 64 : S.stage === YARD ? 63 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
 const CABIN_DOOR = { x: 85, y: 48 };   // 중산간 마구간 문 앞 (장면 기준 %)
 const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
 // 중산간 오두막 그림(마구간 집)과 문 앞 둘레 (장면 기준 %): 이 안에서 Z(ㅋ)를 누르면 오두막으로 들어감. 코인·수집품은 놓지 않음
@@ -902,13 +905,25 @@ function cabinDoor(from) { return from === NAMWON ? NAM_DOOR : CABIN_DOOR; }   /
 // 키우기: 한씨네 오두막 오른쪽 끝 → 5-4 한씨네 오두막 뒷마당 (오른쪽 끝은 투명한 벽). 모두 비밀 스테이지. 오두막에서 온 곳(S.cabinFrom)은 그대로 둠
 const BEDROOM = 17, LOFT = 18, YARD = 19;
 // 비밀 스테이지 9-2 빵집 (키우기): 서귀포 시내의 '빵집' 간판 가게. 가게를 누르거나 가게 문 앞에서 Z(ㅋ)로 들어감, 문으로만 나감
-// 빵집 주인에게 가게를 살 수 있음 (레벨 3 이상, 하루마다 100 또는 120코인). 사면 안쪽 의자에서 쉬고 감귤빵을 만들 수 있음
+// 빵집 주인에게 가게를 살 수 있음 (레벨 3 이상, 하루마다 200 또는 240코인). 사면 안쪽 의자에서 쉬고 감귤빵을 만들 수 있음
 const BAKERY = 20;
 const BAKERY_IN = { x: 10, y: 76 }, BAKER = { x: 40, y: 49 }, BAKER_FRONT = { x: 40, y: 70 }, BAKERY_CHAIR = { x: 89, y: 80 }, BAKERY_ROPE = 69;   // 안쪽 문 앞, 주인, 주인 앞, 의자, 사기 전 막는 줄(x %)
 const BAKERY_WALL_MSG = ['🚧 더 갈 수 없어요', '벽으로 막혀 있어요. 빵집에서 나가려면 문을 이용하세요.'];
 const BAKERY_ROPE_MSG = ['🚧 아직 들어갈 수 없어요', '안쪽 의자는 빵집 주인만 쓸 수 있어요. 빵집 주인에게 가게를 사면 쉴 수 있어요.'];
 const BAKERY_LEVEL = 3, BREAD_NEED = 2;   // 가게를 살 수 있는 레벨, 감귤빵 하나에 드는 감귤 수
 let BAKERY_FRONT = null;   // 서귀포 시내 그림에서 빵집 가게의 자리 (artSeogwipo가 화면 크기에 맞춰 정함): { x0, x1, door }
+// 비밀 스테이지 9-3 꽃집 (키우기): 서귀포 시내의 '꽃집' 간판 가게. 가게를 누르거나 가게 문 앞에서 Z(ㅋ)로 들어가고, 문으로만 나감
+// 꽃집 주인이 백년초 꽃(1개 2코인, 되팔 수 없음, 30개까지)을 팜. 먹을 수 없는 기타 소모품이라 가방의 '기타 소모품'에 들어감
+const FLOWER = 21;
+const FLOWER_IN = { x: 10, y: 76 }, FLORIST = { x: 52, y: 49 }, FLORIST_FRONT = { x: 52, y: 70 };   // 안쪽 문 앞, 꽃집 주인, 주인 앞
+const FLOWER_WALL_MSG = ['🚧 더 갈 수 없어요', '벽으로 막혀 있어요. 꽃집에서 나가려면 문을 이용하세요.'];
+let FLOWER_FRONT = null;   // 서귀포 시내 그림에서 꽃집 가게의 자리 (artSeogwipo가 정함): { x0, x1, y0, door }
+function inTownShop(s = S.stage) { return s === BAKERY || s === FLOWER; }   // 서귀포 시내의 가게 안 (밤에도 환하고, 창밖은 서귀포 시내 하늘)
+// 백년초 꽃: 제주 바닷가 손바닥선인장(백년초)의 노란 꽃. 초록 선인장 마디 위에 핀 노란 꽃잎
+const CFLOWER_ICON = '<svg class="cflower" viewBox="0 0 24 24" aria-label="백년초 꽃"><ellipse cx="12" cy="17" rx="6.2" ry="6" fill="#4f8f3a"/><ellipse cx="10.6" cy="16" rx="2.6" ry="3.2" fill="#6fb24f" opacity=".7"/><g fill="#a7c98a"><circle cx="9" cy="19" r=".5"/><circle cx="14.5" cy="15.5" r=".5"/><circle cx="12.5" cy="20.5" r=".5"/></g><g transform="translate(12 7.6)">'
+  + [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-3.6" rx="2.5" ry="3.8" transform="rotate(${a})" fill="#ffd21f" stroke="#e7a800" stroke-width=".5"/>`).join('')
+  + '<circle r="2.4" fill="#f3b400"/><circle r="1.3" fill="#c9e36a"/></g></svg>';
+const CFLOWER = { id: 'cflower', max: 30, unit: '개', icon: CFLOWER_ICON, name: '백년초 꽃', price: 2, desc: '제주 바닷가 백년초의 노란 꽃. 먹을 수는 없고, 되팔 수도 없어요' };
 const ROOM_IN_L = { x: 9, y: 80 }, ROOM_IN_R = { x: 91, y: 80 };   // 옆 방에서 걸어 들어올 때 서는 자리 (왼쪽에서 오면 왼쪽, 오른쪽에서 오면 오른쪽)
 const BED_STAIRS = { x: 72, y: 72 }, LOFT_STAIRS = { x: 84, y: 78 };   // 침실 계단 아래, 2층 계단 구멍 앞
 const YARD_DOOR = { x: 21.3, y: 67 };   // 뒷마당에서 오두막으로 들어가는 뒷문 앞
@@ -2737,8 +2752,12 @@ function nearBench() {   // 서귀포 시내 의자 2개, 또는 산 빵집의 �
 }
 function benchHeal() { return S.stage === BAKERY ? BENCH_HEAL * 2 : BENCH_HEAL; }   // 빵집 의자는 서귀포 시내 의자의 2배 (10초마다 10%)
 /* ---------------- 비밀 스테이지 9-2 빵집 (키우기) ---------------- */
-function bakeryPrice() { return prand(shopDay() * 173 + S.priceSeed * 7 + 41) < .5 ? 100 : 120; }   // 가게 값: 매일 낮이 시작될 때 100 또는 120코인으로 바뀜
-function nearBakeryDoor() { return S.stage === SEOGWIPO && rpg() && !!BAKERY_FRONT && pxDist(S.char, BAKERY_FRONT.door, scene.clientWidth, scene.clientHeight) < 40; }
+function bakeryPrice() { return prand(shopDay() * 173 + S.priceSeed * 7 + 41) < .5 ? 200 : 240; }   // 가게 값: 매일 낮이 시작될 때 200 또는 240코인으로 바뀜
+function nearBakeryDoor() {   // 빵집 문 앞 (꽃집 문이 더 가까우면 꽃집)
+  if (S.stage !== SEOGWIPO || !rpg() || !BAKERY_FRONT) return false;
+  const W = scene.clientWidth, H = scene.clientHeight, d = pxDist(S.char, BAKERY_FRONT.door, W, H);
+  return d < 40 && !(FLOWER_FRONT && pxDist(S.char, FLOWER_FRONT.door, W, H) < d);
+}
 function nearBakeryExit() { return S.stage === BAKERY && Math.abs(S.char.x - BAKERY_IN.x) <= 7 && Math.abs(S.char.y - BAKERY_IN.y) <= 12; }
 function nearBaker() { return S.stage === BAKERY && Math.abs(S.char.x - BAKER_FRONT.x) <= 10; }
 function enterBakery() {
@@ -2769,7 +2788,7 @@ function renderBakery() {
     $('#bakeryIcon').textContent = '👩‍🍳';
     $('#bakeryTitle').textContent = '빵집 주인';
     $('#bakeryNote').innerHTML = '"오래 꾸려 온 빵집인데 이제 좀 쉬고 싶구나. 네가 맡아 주지 않을래?"<br>'
-      + `💰 오늘 가격: <b>${price}코인</b> <small>(매일 낮이 되면 100 또는 120코인으로 바뀌어요)</small><br>`
+      + `💰 오늘 가격: <b>${price}코인</b> <small>(매일 낮이 되면 200 또는 240코인으로 바뀌어요)</small><br>`
       + `⭐ 레벨 ${BAKERY_LEVEL} 이상만 살 수 있어요 · 지금 레벨 ${S.level} · 가진 코인 ${S.coins}개<br>`
       + `🪑 사면 안쪽 창가 의자에서 쉴 수 있어요 (10초마다 체력 +${BENCH_HEAL * 2}%)<br>🍞 감귤 ${BREAD_NEED}개로 맛있는 감귤빵을 만들 수 있어요`
       + (!lv ? `<br><b style="display:inline;color:#e04848">레벨 ${BAKERY_LEVEL}이 되면 다시 와 주렴.</b>` : !rich ? `<br><b style="display:inline;color:#e04848">코인이 ${price - S.coins}개 모자라요.</b>` : '');
@@ -2804,6 +2823,51 @@ function buyBakery() {
   closeBakery();
   renderStage(); S.char = { ...BAKER_FRONT }; positionChar(); updateHud();
   showBubble('🎉 이제 내 빵집이에요!', `안쪽 창가 의자 옆에서 쉬면 10초마다 체력이 ${BENCH_HEAL * 2}% 회복돼요.<br>🍞 제빵사를 누르면 감귤 ${BREAD_NEED}개로 맛있는 감귤빵을 만들어 줘요.`);
+}
+/* ---------------- 비밀 스테이지 9-3 꽃집 (키우기) ---------------- */
+function nearFlowerDoor() { return S.stage === SEOGWIPO && rpg() && !!FLOWER_FRONT && pxDist(S.char, FLOWER_FRONT.door, scene.clientWidth, scene.clientHeight) < 40; }
+function nearFlowerExit() { return S.stage === FLOWER && Math.abs(S.char.x - FLOWER_IN.x) <= 7 && Math.abs(S.char.y - FLOWER_IN.y) <= 12; }
+function nearFlorist() { return S.stage === FLOWER && Math.abs(S.char.x - FLORIST_FRONT.x) <= 10; }
+function enterFlower() {
+  if (!rpg() || !S.running || S.stage !== SEOGWIPO) return;
+  changeStage(FLOWER, null);
+  S.char = { ...FLOWER_IN }; positionChar();
+  showBubble('💐 꽃집', '꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>');
+}
+function exitFlower() {
+  if (!S.running || S.stage !== FLOWER) return;
+  changeStage(SEOGWIPO, null);
+  if (FLOWER_FRONT) { S.char = { ...FLOWER_FRONT.door }; positionChar(); }   // 꽃집 문 앞으로 나옴
+}
+// 꽃집 주인: 빵집과 같은 창(bakeryModal)을 써서 백년초 꽃을 팖. 창이 열린 동안 게임이 멈춤
+function openFlorist() {
+  if (!canPlay() || S.stage !== FLOWER) return;
+  S.target = null; S.pending = null; held.clear(); if (els.target) els.target.style.display = 'none';
+  S.paused = true; bakeryMsg = '';
+  renderFlorist(); openModal('bakeryModal');
+}
+function canBuyFlower() { return Math.min(Math.floor(S.coins / CFLOWER.price), CFLOWER.max - (S.food.cflower || 0)); }   // 지금 살 수 있는 백년초 꽃 수
+function renderFlorist() {
+  const have = S.food.cflower || 0, n = canBuyFlower(), btn = (id, txt, on, main) => `<button id="${id}"${main ? ' class="btn-primary"' : ''}${on ? '' : ' disabled'}>${txt}</button>`;
+  $('#bakeryIcon').textContent = '👩‍🌾';
+  $('#bakeryTitle').textContent = '꽃집 주인';
+  $('#bakeryNote').innerHTML = (bakeryMsg ? `<b style="display:inline;color:#2a9d8f">${bakeryMsg}</b><br>` : '')
+    + `"제주 바닷가에서 핀 노란 백년초 꽃이란다. 하나 가져가 보렴!"<br>`
+    + `${CFLOWER_ICON} <b>백년초 꽃</b> · 1개 ${CFLOWER.price}코인 <small>(최대 ${CFLOWER.max}개)</small><br>`
+    + `지금 ${have}/${CFLOWER.max}개 · 가진 코인 ${S.coins}개<br><small>먹을 수는 없고, 되팔 수도 없어요</small>`
+    + (have >= CFLOWER.max ? `<br><b style="display:inline;color:#e04848">백년초 꽃은 ${CFLOWER.max}개까지만 가질 수 있어요.</b>` : S.coins < CFLOWER.price ? `<br><b style="display:inline;color:#e04848">코인이 모자라요.</b>` : '');
+  $('#bakeryActions').innerHTML = btn('flowerOne', '🌼 1개 사기', n > 0, true) + (n > 1 ? btn('flowerTen', `🌼 ${Math.min(10, n)}개 사기`, true) : '') + btn('bakeryClose', '닫기(Esc)', true);   // 여러 개 사기는 2개 이상 살 수 있을 때만
+  $('#flowerOne').onclick = () => buyFlower(1);
+  if ($('#flowerTen')) $('#flowerTen').onclick = () => buyFlower(Math.min(10, n));
+  $('#bakeryClose').onclick = closeBakery;
+}
+function buyFlower(n) {
+  const k = Math.min(n, canBuyFlower());
+  if (k <= 0) return;
+  S.coins -= k * CFLOWER.price;
+  S.food.cflower = (S.food.cflower || 0) + k;
+  bakeryMsg = `🌼 백년초 꽃 ${k}개를 샀어요!`;
+  renderFlorist(); updateHud();
 }
 function benchTick(dt) {
   if (!nearBench()) { S.benchT = -1; return; }
@@ -2956,7 +3020,7 @@ function artCountry() {
 
 // 9스테이지 서귀포 시내: 왼쪽은 상가와 보도 광장이 있는 도시, 오른쪽은 집과 밭이 있는 시골. 뒤로 한라산(far 그림)이 보임
 function artSeogwipo() {
-  BAKERY_FRONT = null;
+  BAKERY_FRONT = null; FLOWER_FRONT = null;
   const [W, H] = sceneSize(), n1 = v => +v.toFixed(1), u = H / 480, sx = clamp(W / 956, .55, 1), k = Math.max(.66, sx), hz = H * .35, R = i => prand(i + 26000), X = v => W * v / 100, Y = v => H * v / 100, wet = raining(S.stage);
   let lit = '', far = '', near = '', glow = ''; const farLit = [], front = [];
   // 뒤쪽 낮은 시가지: 흐린 건물들
@@ -2968,7 +3032,7 @@ function artSeogwipo() {
   }
   // 길가의 상가: 벽돌·타일·미장 벽, 창틀과 실외기, 간판, 옥상 물탱크
   const base = Y(45.8), MAT = [['#d8c9b0', '#a3937b', ''], ['#a9654c', '#744232', 'url(#gbrick)'], ['#c9cfd2', '#939da3', 'url(#gtile)'], ['#e3ddd0', '#aba493', ''], ['#b58a64', '#7f5d41', 'url(#gbrick)'], ['#8d9ba6', '#5f6d78', 'url(#gtile)'], ['#dfc79a', '#a88f62', '']];
-  const SIGN = [['카페', '#3d2c22', '#f3e6cf'], ['빵집', '#e2b04a', '#4a2c12'], ['분식', '#c8362c', '#fff6dc'], ['서점', '#22506b', '#fff'], ['꽃집', '#f7eef0', '#b4406a'], ['약국', '#f4f6f5', '#1f8a4c'], ['미용실', '#35363c', '#f4d7e4'], ['국수', '#f3ead6', '#8a2a1c']];
+  const SIGN = [['카페', '#3d2c22', '#f3e6cf'], ['빵집', '#e2b04a', '#4a2c12'], ['꽃집', '#f7eef0', '#b4406a'], ['서점', '#22506b', '#fff'], ['분식', '#c8362c', '#fff6dc'], ['약국', '#f4f6f5', '#1f8a4c'], ['미용실', '#35363c', '#f4d7e4'], ['국수', '#f3ead6', '#8a2a1c']];
   for (let i = 0, x = X(.6); x < W * .555 - 30 * k; i++) {
     const w = Math.min((66 + R(i + 300) * 30) * k, W * .56 - x), fl = Math.max(2, Math.round((2.7 + R(i + 320) * 2.2) * (1 - x / W * .55))), gh = 25 * u, fh = 19.5 * u, h = gh + fl * fh + 6 * u, y = base - h, [c, d, pat] = MAT[i % 7], fw = w * .86, [txt, bg, ink] = SIGN[i % 8];
     let s = '';
@@ -2986,6 +3050,7 @@ function artSeogwipo() {
       }
     }
     const gy = base - gh;   // 1층 가게: 유리문과 진열창, 간판
+    if (txt === '꽃집' && !FLOWER_FRONT) FLOWER_FRONT = { x0: x / W * 100, x1: (x + fw) / W * 100, y0: (gy - gh * .4) / H * 100, door: { x: (x + fw * .795) / W * 100, y: 48.5 } };   // 9-3 꽃집 입구
     if (txt === '빵집' && !BAKERY_FRONT) BAKERY_FRONT = { x0: x / W * 100, x1: (x + fw) / W * 100, y0: (gy - gh * .4) / H * 100, door: { x: (x + fw * .795) / W * 100, y: 48.5 } };   // 9-2 빵집 입구 (문은 오른쪽 유리문)
     s += `<rect x="${n1(x)}" y="${n1(gy)}" width="${n1(fw)}" height="${n1(gh)}" fill="#3c3a38"/><rect x="${n1(x + fw * .05)}" y="${n1(gy + gh * .36)}" width="${n1(fw * .56)}" height="${n1(gh * .5)}" fill="url(#gshop)"/><path d="M${n1(x + fw * .33)} ${n1(gy + gh * .36)} v${n1(gh * .5)}" stroke="#c9c5bb" stroke-width="1"/><rect x="${n1(x + fw * .05)}" y="${n1(gy + gh * .86)}" width="${n1(fw * .56)}" height="${n1(gh * .14)}" fill="#7a746a"/><rect x="${n1(x + fw * .67)}" y="${n1(gy + gh * .34)}" width="${n1(fw * .25)}" height="${n1(gh * .66)}" fill="url(#gshop)" stroke="#d8d4ca" stroke-width="1.2"/><circle cx="${n1(x + fw * .88)}" cy="${n1(gy + gh * .7)}" r="1" fill="#f0e6c0"/>${[.12, .2, .28, .4, .5].map((q, j) => `<rect x="${n1(x + fw * q)}" y="${n1(gy + gh * (.62 + j % 2 * .06))}" width="${n1(fw * .06)}" height="${n1(gh * .2)}" fill="${['#b5603c', '#d7b25a', '#5f8a6a', '#8a5a86', '#c9c2b0'][(i + j) % 5]}" opacity=".7"/>`).join('')}
       <rect x="${n1(x + 1)}" y="${n1(gy - 1)}" width="${n1(fw - 2)}" height="${n1(gh * .34)}" fill="${bg}"/><rect x="${n1(x + 1)}" y="${n1(gy - 1)}" width="${n1(fw - 2)}" height="1.2" fill="#fff" opacity=".4"/><text x="${n1(x + fw / 2)}" y="${n1(gy + gh * .255)}" font-size="${n1(Math.min(gh * .27, fw * .22))}" font-weight="800" fill="${ink}" text-anchor="middle">${txt}</text><rect x="${n1(x)}" y="${n1(gy + gh * .33)}" width="${n1(fw)}" height="2.4" fill="#000" opacity=".3"/>
@@ -4167,6 +4232,71 @@ function artBakery() {
     ${rope}
   </svg>`;
 }
+// 9-3 꽃집 안: 연분홍 벽과 흰 나무 징두리, 테라코타 바닥. 왼쪽 유리문, 뒤쪽 꽃 선반과 양동이 꽃, 가운데 꽃 계산대, 오른쪽 창가의 백년초 화분
+function artFlower() {
+  const R = i => prand(i + 52000), f = v => v.toFixed(1);
+  let tiles = '';
+  for (let r = 0; r < 7; r++) {
+    const y0 = 440 + r * r * 4.2 + r * 14, y1 = Math.min(720, 440 + (r + 1) * (r + 1) * 4.2 + (r + 1) * 14);
+    for (let c = 0; c < 11; c++) tiles += `<rect x="${c * 100 + (r % 2) * 50 - 50}" y="${f(y0)}" width="100" height="${f(y1 - y0)}" fill="${['#c97b5a', '#d58a68', '#bf7252'][(r + c) % 3]}" stroke="#a65f43" stroke-width="2"/>`;
+  }
+  const bloom = (x, y, c, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-6" rx="4.2" ry="6.5" transform="rotate(${a})" fill="${c}"/>`).join('')}<circle r="3.4" fill="#ffe27a"/></g>`;
+  const tulip = (x, y, c) => `<path d="M${x} ${y + 34} V${y + 6}" stroke="#3f7f36" stroke-width="3"/><path d="M${x - 7} ${y + 6} Q${x - 8} ${y - 10} ${x} ${y - 6} Q${x + 8} ${y - 10} ${x + 7} ${y + 6} Q${x} ${y + 12} ${x - 7} ${y + 6} Z" fill="${c}"/>`;
+  const cols = ['#ff6f91', '#ffd23f', '#ff9a3c', '#c77dff', '#ffffff', '#ff4f5e'];
+  // 뒤쪽 꽃 선반 3칸: 화분마다 다른 꽃
+  let shelves = '';
+  [170, 240, 310].forEach((y, r) => {
+    shelves += `<rect x="560" y="${y}" width="250" height="10" rx="2" fill="#f4efe6"/><rect x="560" y="${y + 10}" width="250" height="4" fill="#bdb3a3" opacity=".6"/>`;
+    for (let i = 0; i < 5; i++) { const x = 585 + i * 50; shelves += `<path d="M${x - 13} ${y - 22} h26 l-4 22 h-18 Z" fill="${i % 2 ? '#c6704f' : '#e2e2dc'}"/><ellipse cx="${x}" cy="${y - 34}" rx="16" ry="12" fill="#4d8b3e"/>` + bloom(x - 6, y - 38, cols[(i + r) % 6], .8) + bloom(x + 7, y - 33, cols[(i + r + 2) % 6], .7); }
+  });
+  // 바닥의 꽃 양동이 4개
+  let buckets = '';
+  [[190, 470], [250, 486], [310, 470], [370, 486]].forEach(([x, y], i) => {
+    let st = '';
+    for (let j = 0; j < 5; j++) st += tulip(x - 16 + j * 8, y - 70 - (j % 2) * 10, cols[(i * 2 + j) % 6]);
+    buckets += st + `<path d="M${x - 26} ${y - 40} h52 l-6 46 h-40 Z" fill="#9aa7b0"/><path d="M${x - 26} ${y - 40} h52" stroke="#d9e1e6" stroke-width="4"/><ellipse cx="${x}" cy="${y + 7}" rx="22" ry="4" fill="#000" opacity=".15"/>`;
+  });
+  // 백년초(손바닥선인장) 큰 화분: 납작한 마디 위로 노란 꽃
+  const pad = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})" fill="#4f8f3a" stroke="#3a6e2a" stroke-width="2"/>` + Array.from({ length: 5 }, (_, k) => `<circle cx="${f(x + (R(x + k) - .5) * rx)}" cy="${f(y + (R(y + k) - .5) * ry)}" r="1.6" fill="#c8dfa8"/>`).join('');
+  const yflow = (x, y) => `<g transform="translate(${x} ${y})">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-8" rx="5.5" ry="8.5" transform="rotate(${a})" fill="#ffd21f" stroke="#e7a800" stroke-width="1"/>`).join('')}<circle r="5" fill="#f3b400"/><circle r="2.6" fill="#c9e36a"/></g>`;
+  const cactus = `<path d="M850 640 h110 l-12 66 h-86 Z" fill="#c6704f"/><rect x="844" y="630" width="122" height="16" rx="4" fill="#d9825f"/>`
+    + pad(905, 560, 30, 52, 0) + pad(870, 512, 22, 36, -28) + pad(940, 505, 22, 36, 26) + pad(905, 470, 18, 30, 4) + yflow(870, 474) + yflow(942, 466) + yflow(905, 438);
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <!-- 벽: 연분홍과 흰 나무 징두리 -->
+    <rect x="0" y="0" width="1000" height="440" fill="#f7dfe3"/>
+    ${Array.from({ length: 26 }, (_, i) => `<circle cx="${20 + i * 40}" cy="${40 + (i % 3) * 70}" r="3" fill="#f0c3cc" opacity=".7"/>`).join('')}
+    <rect x="0" y="310" width="1000" height="130" fill="#fbf8f3"/>${Array.from({ length: 34 }, (_, i) => `<rect x="${i * 30}" y="318" width="3" height="122" fill="#e6ded2"/>`).join('')}
+    <rect x="0" y="304" width="1000" height="8" fill="#e9e1d4"/>
+    ${tiles}<rect x="0" y="434" width="1000" height="8" fill="#8f5139"/>
+    <!-- 가게 이름판과 꽃 넝쿨 -->
+    <rect x="330" y="40" width="300" height="62" rx="31" fill="#fff" stroke="#e58aa0" stroke-width="4"/>
+    <text x="480" y="83" font-size="32" text-anchor="middle" font-weight="900" fill="#b4406a" font-family="Georgia,serif">🌼 바당 꽃집</text>
+    <path d="M330 72 Q300 110 312 160 M630 72 Q660 110 648 160" stroke="#4d8b3e" stroke-width="3" fill="none"/>
+    ${bloom(312, 160, '#ff6f91', .9)}${bloom(648, 160, '#ffd23f', .9)}${bloom(320, 118, '#c77dff', .7)}${bloom(640, 118, '#ff9a3c', .7)}
+    <!-- 출입문 (왼쪽) -->
+    <rect x="40" y="200" width="120" height="244" rx="6" fill="#f4efe6" stroke="#c9bfae" stroke-width="6"/>
+    <rect x="56" y="216" width="88" height="200" rx="4" style="fill:var(--win-sky,#bfe6ff)"/><rect x="56" y="216" width="88" height="200" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <path d="M64 226 L92 226 L64 270 Z" fill="#fff" opacity=".35"/>
+    <rect x="70" y="300" width="60" height="26" rx="4" fill="#fff" stroke="#e58aa0" stroke-width="2"/><text x="100" y="319" font-size="15" text-anchor="middle" font-weight="900" fill="#b4406a">OPEN</text>
+    <circle cx="138" cy="330" r="6" fill="#c9a24a"/>
+    <!-- 뒤쪽 꽃 선반 -->
+    ${shelves}
+    <!-- 오른쪽 창문: 바깥 서귀포 하늘 -->
+    <rect x="840" y="120" width="130" height="150" rx="8" style="fill:var(--win-sky,#bfe6ff)" stroke="#f4efe6" stroke-width="10"/>
+    <rect x="845" y="125" width="120" height="140" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <line x1="905" y1="120" x2="905" y2="270" stroke="#f4efe6" stroke-width="7"/><line x1="840" y1="195" x2="970" y2="195" stroke="#f4efe6" stroke-width="7"/>
+    <!-- 매단 화분 -->
+    ${[220, 470].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="120" stroke="#9c8a74" stroke-width="2"/><path d="M${x - 20} 120 h40 l-6 24 h-28 Z" fill="#e2e2dc"/><path d="M${x - 16} 140 Q${x - 30} 180 ${x - 22} 210 M${x + 14} 140 Q${x + 30} 176 ${x + 20} 200" stroke="#4d8b3e" stroke-width="3" fill="none"/>${bloom(x - 22, 210, '#ff6f91', .6)}${bloom(x + 20, 200, '#ffffff', .6)}`).join('')}
+    <!-- 꽃 계산대 -->
+    <rect x="430" y="372" width="250" height="18" rx="4" fill="#fbf8f3" stroke="#d8cfc0" stroke-width="2"/>
+    <rect x="438" y="390" width="234" height="80" fill="#e8b4bf"/>${[450, 510, 570, 630].map(x => `<rect x="${x}" y="400" width="40" height="60" rx="4" fill="none" stroke="#d0909f" stroke-width="3"/>`).join('')}
+    <path d="M454 372 l16 -40 l16 40 Z" fill="#fbe9c6" stroke="#d8bf8f" stroke-width="2"/>${bloom(462, 330, '#ff4f5e', .7)}${bloom(476, 326, '#ffd23f', .7)}${bloom(470, 316, '#c77dff', .6)}
+    <rect x="620" y="346" width="34" height="26" rx="4" fill="#4a4a4a"/><rect x="624" y="350" width="26" height="10" fill="#9fe0a0"/>
+    ${buckets}
+    ${cactus}
+  </svg>`;
+}
 // 5-4 한씨네 오두막 뒷마당 (키우기): 왼쪽은 오두막 바깥벽(통나무벽·돌 굴뚝·뒷문·창문·장작), 오른쪽은 돌담 아래 텃밭. 위쪽은 하늘이 보이도록 비워 둠
 function artYard() {
   const off = lightOffAt(SEO);   // 한씨네 오두막 전등을 끄면 뒷마당에서 보이는 창문도 어두움
@@ -4346,7 +4476,7 @@ function renderStage() {
   scene.appendChild(sky);
   const orbit = document.createElement('div'); orbit.className = 'orbit'; orbit.appendChild(sun); scene.appendChild(orbit);   // 햇무리가 하늘 아래쪽에서 잘리지 않게 따로 둠
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
-  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, bakery: artBakery, halla: artHalla, gwandeok: artGwandeok, cabin: artCabin, bedroom: artBedroom, loft: artLoft, yard: artYard, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
+  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, bakery: artBakery, flower: artFlower, halla: artHalla, gwandeok: artGwandeok, cabin: artCabin, bedroom: artBedroom, loft: artLoft, yard: artYard, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
   if (isHalla(s)) paintPics(drawHalla(s === ORUM));
   if (s === SEOGWIPO) paintPics(drawFarHalla());
@@ -4461,6 +4591,20 @@ function renderStage() {
     Object.assign(hs.style, { left: b.x0 + '%', top: b.y0 + '%', width: b.x1 - b.x0 + '%', height: 46 - b.y0 + '%' });
     hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(b.door.x, b.door.y, { action: enterBakery }); };
     scene.appendChild(hs);
+  }
+  if (s === SEOGWIPO && rpg() && FLOWER_FRONT) {   // '꽃집' 간판 가게: 누르면 문 앞까지 걸어가서 9-3 꽃집으로 (비밀이라 표시는 없음)
+    const b = FLOWER_FRONT, hs = document.createElement('div'); hs.className = 'hotspot'; hs.title = '꽃집';
+    Object.assign(hs.style, { left: b.x0 + '%', top: b.y0 + '%', width: b.x1 - b.x0 + '%', height: 46 - b.y0 + '%' });
+    hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(b.door.x, b.door.y, { action: enterFlower }); };
+    scene.appendChild(hs);
+  }
+  if (s === FLOWER) {
+    roomSpot('꽃집에서 나가기', [4, 27.5, 12, 34], FLOWER_IN, exitFlower);
+    const el = document.createElement('div'); el.className = 'item bld florist'; el.style.textAlign = 'center';
+    el.innerHTML = '👩‍🌾<span class="npc-name">꽃집 주인</span>';
+    el.style.left = FLORIST.x + '%'; el.style.top = FLORIST.y + '%';
+    el.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearFlorist()) openFlorist(); else setTarget(FLORIST_FRONT.x, FLORIST_FRONT.y, { action: openFlorist }); };
+    scene.appendChild(el);
   }
   if (s === BAKERY) {
     roomSpot('빵집에서 나가기', [4, 27.5, 12, 34], BAKERY_IN, exitBakery);
@@ -4708,7 +4852,7 @@ function updateSky() {
     dark = p < 0.75 ? 0 : (p - 0.75) / 0.25 * 0.5;
   }
   const cabin = inCabinRooms();   // 오두막 안(라산이네의 침실·2층 포함): 창밖은 오두막이 있는 곳의 하늘
-  if (raining(cabin ? S.cabinFrom : S.stage)) {   // 흐린 하늘: 시간대 색을 회색 구름빛으로 덮음
+  if (raining(cabin ? S.cabinFrom : inTownShop() ? SEOGWIPO : S.stage)) {   // 흐린 하늘: 시간대 색을 회색 구름빛으로 덮음 (빵집·꽃집 창밖은 서귀포 시내 하늘)
     const v = col.match(/\d+/g).map(Number), g = [128, 136, 146];
     col = `rgb(${v.map((c, k) => Math.round(c * 0.25 + g[k] * 0.75)).join(',')})`;
   }
@@ -4720,8 +4864,8 @@ function updateSky() {
   paintSun(p, moon);
   const house = curHouse(), off = house != null && lightOffAt(house);   // 오두막 전등을 끄면 시간대에 따라 어두워짐 (라산이네는 침실·2층까지)
   scene.classList.toggle('lights-off', off);
-  els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : S.stage === BAKERY ? 0 : dark.toFixed(3);   // 빵집 안은 밤에도 환함
-  if (els.stars) els.stars.style.opacity = cabin || S.stage === BAKERY ? 0 : starry;
+  els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : inTownShop() ? 0 : dark.toFixed(3);   // 빵집·꽃집 안은 밤에도 환함
+  if (els.stars) els.stars.style.opacity = cabin || inTownShop() ? 0 : starry;
   const lights = scene.querySelector('.city-lights');   // 1·2스테이지: 저녁이 깊어질수록 창문과 가로등이 켜짐
   if (lights) lights.style.opacity = clamp(dark * 2, 0, 1).toFixed(2);
 }
@@ -4943,6 +5087,9 @@ function pickUp() {
   else if (nearBakeryExit()) exitBakery();   // 빵집 안 문 앞: Z(ㅋ)로 서귀포 시내로
   else if (nearBaker()) openBakery();         // 빵집 주인 앞: Z(ㅋ)로 이야기
   else if (nearBakeryDoor()) enterBakery();   // 서귀포 시내 빵집 문 앞: Z(ㅋ)로 빵집 안으로
+  else if (nearFlowerExit()) exitFlower();     // 꽃집 안 문 앞: Z(ㅋ)로 서귀포 시내로
+  else if (nearFlorist()) openFlorist();       // 꽃집 주인 앞: Z(ㅋ)로 이야기
+  else if (nearFlowerDoor()) enterFlower();    // 서귀포 시내 꽃집 문 앞: Z(ㅋ)로 꽃집 안으로
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
@@ -5163,7 +5310,7 @@ const COIN_SVG = `<svg class="coin-svg" viewBox="0 0 20 20" aria-label="코인">
 function coinCount(s) { return s === DEEP ? 10 : s === WARE ? 3 : 2; }   // 물류창고에는 코인 3개가 진열돼 있음
 // 나무·건물이 놓인 뒤에 부름. 강·도로·돌담·절벽과 다른 물건을 피해 무작위 자리에 놓음
 function placeCoins(s) {
-  if (s === GDJ || s === BAKERY) return [];   // 관덕정은 쉼터, 빵집은 가게라 코인이 없음
+  if (s === GDJ || inTownShop(s)) return [];   // 관덕정은 쉼터, 빵집·꽃집은 가게라 코인이 없음
   if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
   const W = scene.clientWidth, H = scene.clientHeight, indoor = inCabinRooms(s) || s === SHOP || s === WARE || s === BAKERY;
   const box = s === BAKERY ? { x0: 22, x1: 62, y0: 74, y1: 92 } : indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
@@ -5178,7 +5325,7 @@ function placeCoins(s) {
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
   if (s === BAKERY) things.push(BAKERY_IN, BAKER_FRONT);   // 빵집 문 앞·주인 앞
-  if (s === SEOGWIPO) things.push(SEO_START);   // 고향 서귀포의 출발 자리
+  if (s === SEOGWIPO) things.push(SEO_START, ...[BAKERY_FRONT, FLOWER_FRONT].filter(Boolean).map(f => f.door));   // 고향 서귀포의 출발 자리, 빵집·꽃집 문 앞
   if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : switchAt() || ROOM_IN_R);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
   const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? midTrees().map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
@@ -5423,6 +5570,8 @@ function renderBag() {
     b.onclick = () => askEat(g);
     list.appendChild(b);
   });
+  const etc = [CFLOWER].filter(g => S.food[g.id]);   // 기타 소모품: 먹을 수 없고 쓰는 곳이 따로 있는 물건 (백년초 꽃)
+  if (etc.length) list.insertAdjacentHTML('beforeend', '<div class="bag-title">🧺 기타 소모품</div>' + etc.map(g => `<div class="shop-row">${row(g, `<span class="num">${S.food[g.id]}${g.unit}</span>`)}</div>`).join(''));
 }
 // 하루를 한 바퀴로 나타낸 시계: 위쪽 반은 낮, 아래쪽 반은 저녁·밤·아침. 시침 하나가 10분에 한 바퀴 돎
 function drawClock() {
@@ -5803,6 +5952,7 @@ function navMove(dir) {
   if (S.stage === LOFT) { if (dir > 0) goStairs(-1); return; }   // 2층: 오른쪽 끝(계단 구멍) = 침실, 왼쪽 끝은 벽
   if (S.stage === YARD) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else blockedBubble(...YARD_WALL_MSG); return; }   // 뒷마당: 왼쪽 끝 = 오두막, 오른쪽 끝은 투명한 벽
   if (S.stage === BAKERY) { blockedBubble(...BAKERY_WALL_MSG); return; }   // 빵집: 양쪽 끝은 보이지 않는 벽 (문으로만 나감)
+  if (S.stage === FLOWER) { blockedBubble(...FLOWER_WALL_MSG); return; }   // 꽃집: 양쪽 끝은 보이지 않는 벽 (문으로만 나감)
   if (S.stage === SHOP) { if (dir > 0 && midShopWall()) return; exitShop(); return; }     // 상점에서는 어느 버튼이든 밖으로 (중산간 상점의 오른쪽 끝은 말없이 막힘)
   if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else blockedBubble(...WARE_WALL_MSG); return; }   // 물류창고: 굴 쪽 = 제주물류터널, 사다리 쪽 끝은 보이지 않는 벽 (사다리로만 나감)
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
@@ -6203,7 +6353,7 @@ function memoryLoad() {
   // 새 지역(오두막 침실·2층·뒷마당)이 생기기 전에 저장한 기억도 이어서 할 수 있게 빈 자리를 채움
   while (S.stages.length < STAGES.length) S.stages.push({ items: [] });
   while (S.coinItems.length < STAGES.length) S.coinItems.push([]);
-  S.coinItems[BAKERY] = [];   // 빵집에는 코인이 없음 (코인이 있던 때 저장한 기억도)
+  S.coinItems[BAKERY] = []; S.coinItems[FLOWER] = [];   // 빵집·꽃집에는 코인이 없음 (코인이 있던 때 저장한 기억도)
   held.clear(); muted.clear();
   $('#bagBtn').hidden = false;
   $('#dogamBtn').hidden = false;
@@ -6636,6 +6786,24 @@ const I18N_EN = [
   ['빵집 주인', 'Bakery Owner'],
   ['제빵사', 'Baker'],
   ['빵집에서 나가기', 'Leave the bakery'],
+  ['꽃집에서 나가기', 'Leave the flower shop'],
+  ['꽃집 주인', 'Florist'],
+  ['바당 꽃집', 'Badang Flowers'],
+  ['💐 꽃집', '💐 Flower Shop'],
+  ['꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It smells of flowers! Tap the florist to buy yellow Baengnyeoncho flowers.<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
+  ['벽으로 막혀 있어요. 꽃집에서 나가려면 문을 이용하세요.', 'A wall blocks the way. Use the door to leave the flower shop.'],
+  ['"제주 바닷가에서 핀 노란 백년초 꽃이란다. 하나 가져가 보렴!"', '"These yellow Baengnyeoncho flowers bloomed on the Jeju shore. Take one home!"'],
+  ['<b>백년초 꽃</b> · 1개 {0}코인 <small>(최대 {1}개)</small>', '<b>Baengnyeoncho Flower</b> · {0} coins each <small>(up to {1})</small>'],
+  ['지금 {0}/{1}개 · 가진 코인 {2}개', 'You have {0}/{1} · Coins {2}'],
+  ['먹을 수는 없고, 되팔 수도 없어요', 'You can\'t eat it or sell it back'],
+  ['백년초 꽃은 {0}개까지만 가질 수 있어요.', 'You can carry up to {0} Baengnyeoncho flowers.'],
+  ['코인이 모자라요.', 'Not enough coins.'],
+  ['🌼 1개 사기', '🌼 Buy 1'],
+  ['🌼 {0}개 사기', '🌼 Buy {0}'],
+  ['🌼 백년초 꽃 {0}개를 샀어요!', '🌼 You bought {0} Baengnyeoncho flower(s)!'],
+  ['제주 바닷가 백년초의 노란 꽃. 먹을 수는 없고, 되팔 수도 없어요', 'A yellow flower of the Jeju shore\'s Baengnyeoncho cactus. You can\'t eat it or sell it back'],
+  ['🧺 기타 소모품', '🧺 Other Supplies'],
+  ['백년초 꽃', 'Baengnyeoncho Flower'],
   ['맛있는 감귤빵 만들기', 'Bake Delicious Tangerine Bread'],
   ['맛있는 감귤빵', 'Delicious Tangerine Bread'],
   ['먹으면 체력 20% 회복 + 1분 동안 😋 맛있음 (10초마다 체력 +5%)', 'Restores 20% health + 1 minute of 😋 Yummy (+5% health every 10 s)'],
@@ -6646,7 +6814,7 @@ const I18N_EN = [
   ['고소한 빵 냄새가 가득해요! 빵집 주인을 눌러 이야기해 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It smells of fresh bread! Tap the bakery owner to talk.<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
   ['내 빵집이에요! 고소한 빵 냄새가 가득해요.<br>🍞 빵집 주인을 누르면 감귤 2개로 맛있는 감귤빵을 만들어 줘요<br>🪑 안쪽 창가 의자 옆에서 쉬면 10초마다 체력이 10% 회복돼요<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It\'s your bakery! It smells of fresh bread.<br>🍞 Tap the baker to bake Delicious Tangerine Bread from 2 tangerines<br>🪑 Rest by the window chair inside to recover 10% health every 10 s<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
   ['"오래 꾸려 온 빵집인데 이제 좀 쉬고 싶구나. 네가 맡아 주지 않을래?"', '"I\'ve run this bakery for a long time and I\'d like to rest now. Would you take it over?"'],
-  ['💰 오늘 가격: <b>{0}코인</b> <small>(매일 낮이 되면 100 또는 120코인으로 바뀌어요)</small>', '💰 Today\'s price: <b>{0} coins</b> <small>(changes to 100 or 120 coins every Day)</small>'],
+  ['💰 오늘 가격: <b>{0}코인</b> <small>(매일 낮이 되면 200 또는 240코인으로 바뀌어요)</small>', '💰 Today\'s price: <b>{0} coins</b> <small>(changes to 200 or 240 coins every Day)</small>'],
   ['⭐ 레벨 {0} 이상만 살 수 있어요 · 지금 레벨 {1} · 가진 코인 {2}개', '⭐ Level {0} or higher only · Your level {1} · Coins {2}'],
   ['🪑 사면 안쪽 창가 의자에서 쉴 수 있어요 (10초마다 체력 +{0}%)', '🪑 Once it\'s yours, rest on the window chair inside (+{0}% health every 10 s)'],
   ['🍞 감귤 {0}개로 맛있는 감귤빵을 만들 수 있어요', '🍞 Bake Delicious Tangerine Bread from {0} tangerines'],
