@@ -435,6 +435,20 @@
   .light-switch:hover { outline:2px dashed rgba(255,240,200,.8); outline-offset:2px; }
   #scene.lights-off .lamp-glow { display:none; }
   #scene.lights-off .lamp-bulb { fill:#6d6455; }
+  /* 라산이네 거실 오른쪽 벽(난로 연통과 벽 사이)의 세로 침실 명패: 짙은 호두나무 판에 황동 테두리·나사, 금빛 글자 */
+  .room-plaque { position:absolute; z-index:4; left:93.3%; top:13%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:9px 7px 8px; pointer-events:none; background:linear-gradient(170deg,#4a3324 0%,#2c1d13 55%,#3a281b 100%); border:1.5px solid #c9a86a; border-radius:8px;
+    box-shadow:0 4px 10px rgba(0,0,0,.35), inset 0 0 0 3px #2c1d13, inset 0 0 0 4px rgba(201,168,106,.45); color:#f3dca4; }
+  .room-plaque::before, .room-plaque::after { content:''; position:absolute; left:50%; width:5px; height:5px; margin-left:-2.5px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fff3cf,#b8924f 60%,#7a5a2c); }
+  .room-plaque::before { top:3px; } .room-plaque::after { bottom:3px; }
+  .room-plaque .pq-icon { font-size:clamp(15px,2vw,20px); filter:sepia(.4) saturate(.8); margin-top:2px; }
+  .room-plaque .pq-text { display:flex; flex-direction:column; align-items:center; line-height:1.1; }
+  .room-plaque b { font-family:'Nanum Myeongjo','Noto Serif KR',serif; font-size:clamp(13px,1.8vw,17px); letter-spacing:.15em; margin-right:-.15em; color:#f6e2ae; text-shadow:0 1px 0 #1a100a; }
+  .room-plaque small { font-size:clamp(6.5px,.85vw,8px); letter-spacing:.12em; margin-right:-.12em; color:#c9a86a; margin-top:3px; }
+  .room-plaque .pq-arrow { font-size:clamp(12px,1.6vw,15px); color:#c9a86a; line-height:1; margin-bottom:2px; }
+  html[lang="en"] .room-plaque small { display:none; }   /* 영어 화면에서는 큰 글자가 이미 Bedroom */
+  html[lang="en"] .room-plaque b { font-size:clamp(10px,1.3vw,13px); letter-spacing:.02em; margin-right:0; }
   /* 키우기: 성산 일출봉 ↔ 서귀포 시내 포탈 (누르거나 앞에서 Z(ㅋ) 키) */
   /* 세로로 길쭉한 직사각형 문: 돌 테두리 안에서 빛의 물결이 위로 흐름 */
   .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(30px,4vw,40px); aspect-ratio:1 / 1.9; cursor:pointer;
@@ -1897,7 +1911,8 @@ function artPasture() {
   const road = dirtRoad(W, H, 0, W, sd + 2800, 'url(#proad)');   // 1층: 동서로 잇는 흙길 (화면 양 끝까지)
   let stones = '';
   for (let i = 0; i < 46; i++) { const v = prand(sd + i + 2400), y = 69 + v * 30, c = 70 - v * v * 21; stones += `<ellipse cx="${n1(W * (c + (prand(sd + i + 2500) - .5) * (9 + v * 7)) / 100)}" cy="${n1(H * y / 100)}" rx="${n1(1.2 + prand(sd + i + 2600) * 2.2)}" ry="${n1(.8 + prand(sd + i + 2700))}" fill="${i % 2 ? '#8d7a5b' : '#d9caa6'}" opacity=".75"/>`; }
-  cityLights = [.135, .84].map(k => `<rect x="${n1(bx + bw * (k - .02))}" y="${n1(by + bh * .62)}" width="${n1(bw * .15)}" height="${n1(bh * .17)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<ellipse cx="${n1(bx + bw / 2)}" cy="${n1(by + bh * .75)}" rx="${n1(bw * .75)}" ry="${n1(bh * .75)}" fill="url(#lamp)"/>`;   // 밤에는 상점이 닫히므로 마구간에만 불빛
+  // 라산이네 오두막(제주시 중산간)의 전등을 끄고 나왔으면 마구간 창문에 불이 켜지지 않음
+  cityLights = !seo && S.lightOff ? '' : [.135, .84].map(k => `<rect x="${n1(bx + bw * (k - .02))}" y="${n1(by + bh * .62)}" width="${n1(bw * .15)}" height="${n1(bh * .17)}" fill="#ffd27a" opacity=".9"/>`).join('') + `<ellipse cx="${n1(bx + bw / 2)}" cy="${n1(by + bh * .75)}" rx="${n1(bw * .75)}" ry="${n1(bh * .75)}" fill="url(#lamp)"/>`;   // 밤에는 상점이 닫히므로 마구간에만 불빛
   return `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
     <linearGradient id="pmead" x2="0" y2="1"><stop offset="0" stop-color="#a9bf63"/><stop offset=".25" stop-color="#92b04f"/><stop offset=".6" stop-color="#7ba044"/><stop offset="1" stop-color="#5f8936"/></linearGradient>
     <linearGradient id="pnear" x2="0" y2="1"><stop offset="0" stop-color="#b6c86f"/><stop offset="1" stop-color="#8fae50"/></linearGradient>
@@ -3992,7 +4007,9 @@ function renderStage() {
     scene.appendChild(hs);
   };
   const roomSign = (text, x) => scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${x}%;top:66%"><b>${text}</b><i></i></div>`);
-  if (s === CABIN && cabinSide()) roomSign(cabinSide() === BEDROOM ? '침실 ➡' : '뒷마당 ➡', 93);
+  if (s === CABIN && cabinSide() === YARD) roomSign('뒷마당 ➡', 93);
+  // 라산이네 거실 오른쪽 벽: 원목 루버에 단 호두나무·황동 명패로 침실을 알려 줌
+  if (s === CABIN && cabinSide() === BEDROOM) scene.insertAdjacentHTML('beforeend', '<div class="room-plaque"><span class="pq-icon">🛏️</span><span class="pq-text"><b>침실</b><small>BEDROOM</small></span><span class="pq-arrow">➜</span></div>');
   if (s === BEDROOM) {
     roomSign('⬅ 거실', 7);
     roomSpot('거실로 가기', [1, 8, 12, 52], { x: 6, y: 78 }, () => goRoom(CABIN, ROOM_IN_R));
@@ -6280,6 +6297,7 @@ const I18N_EN = [
   ['오두막 침실', 'Cabin Bedroom'],
   ['오두막 2층', 'Cabin Loft'],
   ['침실 ➡', 'Bedroom ➡'],
+  ['침실', 'Bedroom'],
   ['뒷마당 ➡', 'Backyard ➡'],
   ['⬅ 거실', '⬅ Living Room'],
   ['거실로 가기', 'Go to the living room'],
