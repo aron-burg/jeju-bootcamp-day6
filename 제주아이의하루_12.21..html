@@ -909,6 +909,9 @@ const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 �
 const WARE_DARK = [5, 10], WARE_SAFE_HP = 10;
 // 제주물류터널: 제주시 물류창고는 오른쪽 굴, 서귀포 물류창고는 왼쪽 굴로 이어짐. 터널의 왼쪽 끝 = 제주시, 오른쪽 끝 = 서귀포
 const TUNNEL = 14, TUN_L = { x: 7, y: 72 }, TUN_R = { x: 93, y: 72 };
+// 키우기: 밤·아침에는 제주물류터널과 이어진 양쪽 물류창고(중산간 상점)가 닫혀서 낮이 될 때까지 갇힘. 지도로는 나갈 수 있음
+const TUNNEL_NIGHT_MSG = ['🌙 밤이 되어 물류창고가 문을 닫았어요', '제주물류터널에 갇혔어요! 터널과 이어진 양쪽 물류창고와 상점이 모두 닫혀서 낮이 될 때까지 나갈 수 없어요.<br>🗺️ 지도로는 다른 지역으로 나갈 수 있어요'];
+const TUNNEL_SHUT_MSG = ['🔒 물류창고 문이 닫혀 있어요', '터널과 이어진 양쪽 물류창고가 낮이 될 때까지 닫혀 있어요.<br>🗺️ 지도로는 다른 지역으로 나갈 수 있어요'];
 function wareSide(from = S.wareFrom) { return from === SEO ? -1 : 1; }   // 1: 사다리 왼쪽·터널 오른쪽 (제주시), -1: 반대 (서귀포)
 function wareIn(from = S.wareFrom) { return { x: from === SEO ? 87 : 13, y: 78 }; }      // 창고 안 사다리 앞
 function wareHole(from = S.wareFrom) { return { x: from === SEO ? 12 : 88, y: 76 }; }    // 창고 안 터널 굴 앞
@@ -1011,7 +1014,8 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   }
   if (S.nightWarned || !isNight()) return;
   S.nightWarned = true;
-  const out = rpg() && (S.stage === SHOP || S.stage === WARE || S.stage === TUNNEL);   // 키우기: 상점·물류창고·제주물류터널 안에서 밤이 되면 들어왔던 곳으로 내보냄
+  if (rpg() && S.stage === TUNNEL) { showBubble(...TUNNEL_NIGHT_MSG); return; }   // 키우기: 제주물류터널은 내보내지 않고 낮까지 갇힘
+  const out = rpg() && (S.stage === SHOP || S.stage === WARE);   // 키우기: 상점·물류창고 안에서 밤이 되면 들어왔던 곳으로 내보냄
   if (out) { closeModal('shopModal'); leaveUnderground(); exitShop(); if (!S.running) return; }
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
@@ -4862,8 +4866,11 @@ function skipToQuiz() {
 // 키우기: 중산간 상점 안 오른쪽 사다리(내려가기) 앞, 물류창고 안 사다리(올라가기) 앞에 서 있는지
 function atLadder() {
   const near = p => Math.abs(S.char.x - p.x) <= 8 && Math.abs(S.char.y - p.y) <= 10;
-  return rpg() && (S.stage === SHOP && isMid(S.shopFrom) && near(WARE_DOOR) || S.stage === WARE && near(wareIn()));
+  return rpg() && (S.stage === SHOP && isMid(S.shopFrom) && near(WARE_DOOR) || S.stage === WARE && Math.abs(S.char.x - wareIn().x) <= 10);   // 물류창고: 사다리 그림 앞이면 바닥의 위아래 어디서나
 }
+// 키우기: 제주시·서귀포 중산간 상점 안의 오른쪽 끝은 투명한 벽 (x %). 닿아도 말풍선은 띄우지 않음
+const MID_SHOP_WALL = 94;
+function midShopWall() { return rpg() && S.stage === SHOP && isMid(S.shopFrom); }
 function atExitDoor() { return (S.stage === CABIN || S.stage === SHOP) && S.char.x <= 22 && Math.abs(S.char.y - SHOP_IN.y) <= 14; }
 function pickUp() {
   const c = els.ch.getBoundingClientRect();
@@ -4975,6 +4982,7 @@ function walk(step) {
     positionChar();
     blockedBubble(...TOP_WALL_MSG);
   }
+  if (midShopWall() && S.char.x > MID_SHOP_WALL) { S.char.x = MID_SHOP_WALL; positionChar(); }   // 중산간 상점 오른쪽 끝: 투명한 벽 (안내 말은 없음)
   if (S.stage === BAKERY && !S.bakery && S.char.x > BAKERY_ROPE) {   // 빵집을 사기 전: 안쪽 의자 앞은 줄로 막힘
     S.char.x = BAKERY_ROPE; positionChar();
     S.target = null; S.path = null; S.pending = null; if (els.target) els.target.style.display = 'none';
@@ -5578,13 +5586,13 @@ function enterTunnel() {   // 물류창고의 굴 → 제주물류터널 (제주
     + `<br>🌑 이곳도 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)<br><small>◀ 제주시 물류창고 · 서귀포 물류창고 ▶</small>`);
 }
 function leaveTunnel(to) {   // 제주물류터널 → 물류창고 (to: 2 = 제주시, SEO = 서귀포). 창고 안 굴 앞에 나옴
+  if (S.running && S.stage === TUNNEL && shopClosed()) { blockedBubble(...TUNNEL_SHUT_MSG); return; }   // 밤·아침: 양쪽 물류창고(상점)가 닫혀서 갇힘
   if (!S.running || S.stage !== TUNNEL) return;
   S.wareFrom = to;
   changeStage(WARE, null);
   S.char = wareHole(to); positionChar();
 }
-function leaveUnderground() {   // 밤: 물류창고·제주물류터널에서 지금 연결된 중산간 상점을 거쳐 밖으로
-  if (S.stage === TUNNEL) leaveTunnel(S.char.x < 50 ? 2 : SEO);   // 터널에서는 가까운 쪽 창고로
+function leaveUnderground() {   // 밤: 물류창고에서 지금 연결된 중산간 상점을 거쳐 밖으로 (제주물류터널은 낮까지 갇힘)
   if (S.stage === WARE) exitWare();
 }
 function wareDark() {   // 30초마다: 어둠 때문에 5% 또는 10% 감소. 체력이 10% 이하면 더 줄지 않음 (물류창고·제주물류터널)
@@ -5744,7 +5752,7 @@ function navMove(dir) {
   if (S.stage === LOFT) { if (dir > 0) goStairs(-1); return; }   // 2층: 오른쪽 끝(계단 구멍) = 침실, 왼쪽 끝은 벽
   if (S.stage === YARD) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else blockedBubble(...YARD_WALL_MSG); return; }   // 뒷마당: 왼쪽 끝 = 오두막, 오른쪽 끝은 투명한 벽
   if (S.stage === BAKERY) { blockedBubble(...BAKERY_WALL_MSG); return; }   // 빵집: 양쪽 끝은 보이지 않는 벽 (문으로만 나감)
-  if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
+  if (S.stage === SHOP) { if (dir > 0 && midShopWall()) return; exitShop(); return; }     // 상점에서는 어느 버튼이든 밖으로 (중산간 상점의 오른쪽 끝은 말없이 막힘)
   if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else blockedBubble(...WARE_WALL_MSG); return; }   // 물류창고: 굴 쪽 = 제주물류터널, 사다리 쪽 끝은 보이지 않는 벽 (사다리로만 나감)
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
   if (S.stage === GDJ) { exitGwandeok(); return; }   // 관덕정: 어느 버튼이든 우리 동네로
@@ -6564,6 +6572,9 @@ const I18N_EN = [
   ['서점', 'Bookstore'],
   ['꽃집', 'Flower Shop'],
   ['빵집', 'Bakery'],
+  ['🌙 밤이 되어 물류창고가 문을 닫았어요', '🌙 Night fell and the warehouses closed'],
+  ['제주물류터널에 갇혔어요! 터널과 이어진 양쪽 물류창고와 상점이 모두 닫혀서 낮이 될 때까지 나갈 수 없어요.<br>🗺️ 지도로는 다른 지역으로 나갈 수 있어요', 'You\'re trapped in the Jeju Logistics Tunnel! The warehouses and shops on both ends are closed, so you can\'t get out until Day.<br>🗺️ You can still leave for another area with the map'],
+  ['터널과 이어진 양쪽 물류창고가 낮이 될 때까지 닫혀 있어요.<br>🗺️ 지도로는 다른 지역으로 나갈 수 있어요', 'The warehouses on both ends of the tunnel stay closed until Day.<br>🗺️ You can still leave for another area with the map'],
   ['감귤 빵집', 'Tangerine Bakery'],
   ['빵집 주인', 'Bakery Owner'],
   ['제빵사', 'Baker'],
