@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>제주 아이의 하루 (데모)</title>
+<title>제주 아이의 하루</title>
 <style>
   :root { --ink:#2b2a33; --muted:#6b6878; --accent:#ff8a1f; --accent2:#2a9d8f; --danger:#e04848; }
   * { box-sizing: border-box; }
@@ -806,7 +806,7 @@ function stageName(s) { return rpg() && s === 2 ? '제주시 중산간' : rpg() 
 // 키우기: 아라동 건물은 모두 비밀 공간인 고급 상점으로 통함. 지도에는 나오지 않음. S.shopFrom이 LUX이면 고급 상점
 const LUX = 'lux', LUX_DONG = 2;       // 고급 상점 표시값, 고급 상점이 있는 동 (아라동)
 const SHOP_NAMES = { 0: '1-1. 상점', 2: '3-2. 제주시 중산간 상점', [SEO]: '5-2. 서귀포 중산간 상점', [SEOGWIPO]: '9-1. 비밀 상점', [LUX]: '1-2. 고급 상점' };
-const CABIN_NAMES = { 2: '3-1. 라산이네 오두막', [SEO]: '5-1. 한씨네 오두막' };
+const CABIN_NAMES = { 2: '3-1. 라산이네 오두막', [SEO]: '5-1. 한씨네 오두막', [NAMWON]: '7-1. 남원읍 오두막' };
 const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
@@ -817,6 +817,11 @@ const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
 // 중산간 오두막 그림(마구간 집)과 문 앞 둘레 (장면 기준 %): 이 안에서 Z(ㅋ)를 누르면 오두막으로 들어감. 코인·수집품은 놓지 않음
 const CABIN_AREA = { x0: 75, x1: 95, y0: 26, y1: 52 };
 function inCabinArea(p) { return p.x >= CABIN_AREA.x0 && p.x <= CABIN_AREA.x1 && p.y >= CABIN_AREA.y0 && p.y <= CABIN_AREA.y1; }
+// 남원읍 왼쪽 현무암 돌창고: 문 앞과 건물 둘레 (장면 기준 %). Z(ㅋ)나 클릭으로 비밀 스테이지 7-1 남원읍 오두막에 들어감. 코인은 놓지 않음
+const NAM_DOOR = { x: 9, y: 56 };
+const NAM_AREA = { x0: 2, x1: 16, y0: 33, y1: 60 };
+function inNamCabinArea(p) { return p.x >= NAM_AREA.x0 && p.x <= NAM_AREA.x1 && p.y >= NAM_AREA.y0 && p.y <= NAM_AREA.y1; }
+function cabinDoor(from) { return from === NAMWON ? NAM_DOOR : CABIN_DOOR; }   // 오두막에서 나왔을 때 서는 자리
 // 물류창고: 중산간 상점 안 오른쪽 바닥의 사다리와 그 앞, 창고 안 사다리 앞. 어둠 때문에 30초마다 체력 -5% 또는 -10% (체력 10% 이하면 줄지 않음)
 const WARE = 13, WARE_LADDER = { x: 90, y: 72 }, WARE_DOOR = { x: 82, y: 80 };
 const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 물류창고' };
@@ -2844,6 +2849,9 @@ const TRAILS = [   // 등산로 (1000x720 기준): 계단(WALLS[3])끼리 이음
   [[500, 735], [490, 660], [250, 665], [160, 586]], [[500, 735], [520, 655], [745, 665], [820, 586]],
   [[160, 526], [165, 476], [305, 480], [320, 416]], [[820, 526], [815, 476], [695, 480], [680, 416]],
   [[320, 362], [325, 346], [400, 350], [455, 336]], [[680, 362], [675, 346], [600, 350], [545, 336]],
+  // 좌우 갈림길: 1층·2층에서 양쪽 끝(옆 지역)으로 이어짐. 3층 양 끝은 돌담이라 없음
+  [[300, 664], [200, 668], [90, 690], [-40, 682]], [[700, 662], [800, 668], [910, 690], [1040, 682]],
+  [[163, 500], [105, 506], [40, 494], [-40, 500]], [[817, 500], [895, 506], [960, 494], [1040, 500]],
 ];
 let hallaPics = { key: '' }, orumPics = { key: '' };   // 한라산(성판악)과 붉은오름 그림을 따로 보관
 function drawHalla(orum = false) {   // orum: 붉은오름(단풍 숲과 붉은 낙엽 바닥). 산(peak)과 앞쪽 땅(land)을 따로 그림. 분출할 때는 산만 흔들리고 용암이 그 사이에 흐름
@@ -3411,9 +3419,68 @@ function artModernCabin() {
     <path d="M930 600 L938 660 H982 L990 600 Z" fill="#d9d2c5"/><rect x="926" y="594" width="68" height="10" rx="3" fill="#cfc6b6"/>
   </svg>`;
 }
+// 7-1 남원읍 오두막: 바깥 돌창고처럼 현무암 돌벽에 나무 들보, 귤밭이 보이는 창문, 감귤 수확 상자 2개
+function artNamwonCabin() {
+  let stones = '';
+  for (let r = 0; r < 11; r++) for (let x = r % 2 ? -35 : 0, i = 0; x < 1000; i++) {
+    const w = 62 + prand(r * 40 + i + 9100) * 58, c = ['#4b4b4f', '#56565b', '#404044', '#5d5c60'][Math.floor(prand(r * 40 + i + 9300) * 4)];
+    stones += `<rect x="${(x + 3).toFixed(1)}" y="${r * 40 + 3}" width="${(w - 6).toFixed(1)}" height="35" rx="11" fill="${c}"/>`;
+    for (let k = 0; k < 3; k++) stones += `<circle cx="${(x + 10 + prand(r * 90 + i * 3 + k + 9500) * (w - 20)).toFixed(1)}" cy="${(r * 40 + 10 + prand(r * 90 + i * 3 + k + 9700) * 22).toFixed(1)}" r="1.8" fill="#2c2c2f"/>`;   // 현무암 숨구멍
+    x += w;
+  }
+  let boards = '';
+  for (let x = 0; x < 1080; x += 75) boards += `<line x1="${x}" y1="440" x2="${x - 45}" y2="720" stroke="#6a4a2c" stroke-width="3"/>`;
+  // 노란 감귤 수확 상자 (귤이 위로 소복하게)
+  const crate = (x, y) => {
+    let fruit = '';
+    [[16, 26], [42, 22], [68, 20], [94, 21], [120, 23], [144, 27], [29, 12], [55, 8], [81, 7], [107, 9], [132, 13], [68, -3], [94, -2]].forEach(([a, b], i) =>
+      fruit += `<circle cx="${a}" cy="${b}" r="14" fill="${i % 3 ? '#f28a1c' : '#f59b2b'}" stroke="#c9650c" stroke-width="1.5"/><circle cx="${a - 4}" cy="${b - 5}" r="4" fill="#ffc36b" opacity=".8"/>`);
+    fruit += '<path d="M66 -16 q8 -9 18 -4 q-9 6 -18 4 Z M101 -14 q9 -7 17 0 q-9 4 -17 0 Z" fill="#4f8a2e"/>';   // 귤잎
+    let holes = '';
+    for (let k = 0; k < 5; k++) holes += `<rect x="${12 + k * 29}" y="44" width="20" height="13" rx="4" fill="#c9971c"/><rect x="${12 + k * 29}" y="66" width="20" height="13" rx="4" fill="#c9971c"/>`;
+    return `<g transform="translate(${x} ${y})"><ellipse cx="80" cy="96" rx="94" ry="10" fill="#000" opacity=".28"/>${fruit}
+      <rect x="0" y="26" width="160" height="70" rx="7" fill="#f4c531" stroke="#b8860b" stroke-width="3"/>
+      <rect x="0" y="26" width="160" height="10" rx="5" fill="#ffd955"/>${holes}</g>`;
+  };
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs><radialGradient id="ncglow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></radialGradient></defs>
+    <rect x="0" y="0" width="1000" height="440" fill="#2e2e31"/>
+    ${stones}
+    <!-- 나무 들보와 기둥 -->
+    <rect x="0" y="0" width="1000" height="30" fill="#6b482c"/><rect x="0" y="26" width="1000" height="6" fill="#4a301a"/>
+    <rect x="250" y="30" width="22" height="410" fill="#6b482c"/><rect x="560" y="30" width="22" height="410" fill="#6b482c"/>
+    <!-- 마루 -->
+    <rect x="0" y="440" width="1000" height="280" fill="#8a6a45"/>
+    ${boards}
+    <rect x="0" y="432" width="1000" height="12" fill="#4a301a"/>
+    <!-- 출입문 (왼쪽): 돌창고의 나무 문 -->
+    <rect x="40" y="230" width="115" height="225" rx="4" fill="#6b482c" stroke="#3b2614" stroke-width="6"/>
+    <path d="M78 236 V450 M117 236 V450" stroke="#4a301a" stroke-width="3"/>
+    <rect x="46" y="290" width="103" height="10" fill="#4a301a"/><rect x="46" y="390" width="103" height="10" fill="#4a301a"/>
+    <circle cx="138" cy="345" r="7" fill="#c9a86a"/>
+    <!-- 창문: 바깥 남원읍 귤밭 -->
+    <rect x="320" y="120" width="190" height="150" rx="6" style="fill:var(--win-sky,#bfe6ff)" stroke="#3b2614" stroke-width="10"/>
+    <path d="M325 228 Q400 200 505 222 L505 265 L325 265 Z" fill="#7ea34f"/>
+    ${[[352, 232], [398, 224], [446, 230], [488, 226]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="16" fill="#3f7a35"/><circle cx="${a - 6}" cy="${b - 3}" r="3" fill="#f28a1c"/><circle cx="${a + 5}" cy="${b + 4}" r="3" fill="#f28a1c"/>`).join('')}
+    <rect x="325" y="125" width="180" height="140" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <line x1="415" y1="120" x2="415" y2="270" stroke="#3b2614" stroke-width="8"/>
+    <line x1="320" y1="195" x2="510" y2="195" stroke="#3b2614" stroke-width="8"/>
+    <rect x="312" y="270" width="206" height="11" rx="2" fill="#6b482c"/>
+    <!-- 들보에 매단 전등 -->
+    <line x1="700" y1="30" x2="700" y2="128" stroke="#222" stroke-width="3"/>
+    <ellipse cx="700" cy="190" rx="95" ry="70" fill="url(#ncglow)"/>
+    <path d="M672 156 Q672 128 700 128 Q728 128 728 156 Z" fill="#26282b"/>
+    <ellipse cx="700" cy="156" rx="28" ry="5" fill="#ffe7a8"/>
+    <!-- 감귤 상자 2개 -->
+    ${crate(615, 352)}${crate(800, 352)}
+  </svg>`;
+}
+
 // 한씨네 오두막(서귀포 중산간) 안: 통나무 벽, 마루, 왼쪽 출입문, 창문 2개, 벽 전등, 벽난로, 침대, 탁자
 function artCabin() {
   if (S.cabinFrom === 2) return artModernCabin();   // 라산이네 오두막은 현대적인 그림
+  if (S.cabinFrom === NAMWON) return artNamwonCabin();   // 남원읍 오두막은 돌창고 안
   let planks = '';
   for (let y = 0; y < 440; y += 40) planks += `<rect x="0" y="${y}" width="1000" height="38" rx="14" fill="${(y / 40) % 2 ? '#9c6a3c' : '#a87545'}"/>`;
   let boards = '';
@@ -3626,6 +3693,12 @@ function renderStage() {
     const hs = document.createElement('div'); hs.className = 'hotspot'; hs.title = '집';
     Object.assign(hs.style, { left: '77%', top: '29%', width: '16%', height: '17%' });
     hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(CABIN_DOOR.x, CABIN_DOOR.y, { action: () => enterCabin(s) }); };
+    scene.appendChild(hs);
+  }
+  if (s === NAMWON) {   // 남원읍 왼쪽 현무암 돌창고: 누르면 문 앞까지 걸어가서 비밀 스테이지 7-1 남원읍 오두막으로 (지도에는 없음)
+    const hs = document.createElement('div'); hs.className = 'hotspot'; hs.title = '돌창고';
+    Object.assign(hs.style, { left: '2.5%', top: '34%', width: '12.2%', height: '17%' });
+    hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(NAM_DOOR.x, NAM_DOOR.y, { action: () => enterCabin(NAMWON) }); };
     scene.appendChild(hs);
   }
   if (isMid(s) && rpg()) {   // 키우기: 누구나 아는 중산간 상점
@@ -4091,6 +4164,7 @@ function pickUp() {
              d: Math.hypot((r.left + r.right - c.left - c.right) / 2, (r.top + r.bottom - c.top - c.bottom) / 2) };
   }).filter(n => n.touch).sort((a, b) => a.d - b.d)[0];
   if (near) collect(near.o);
+  else if (S.stage === NAMWON && inNamCabinArea(S.char)) enterCabin(NAMWON);   // 남원읍 돌창고 앞: Z(ㅋ)로 남원읍 오두막 안으로
   else if (S.stage === NAMWON) pickNearTree();
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
@@ -4311,7 +4385,7 @@ function placeCoins(s) {
   const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
     : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
-  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) && inCabinArea(p)) || ((isMid(s) || isHalla(s)) && !offWalls(s, p.y));   // 중산간 오두막 그림 위에는 코인 없음
+  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) && inCabinArea(p)) || (s === NAMWON && inNamCabinArea(p)) || ((isMid(s) || isHalla(s)) && !offWalls(s, p.y));   // 중산간 오두막 그림 위에는 코인 없음
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
   if (s === 0) things.push(S.coatItem);
@@ -4689,16 +4763,16 @@ $('#eatYes').onclick = eat;
 $('#eatNo').onclick = () => { eating = null; closeModal('eatModal'); };
 
 /* ---------------- 비밀 스테이지 3-1 라산이네 오두막 ---------------- */
-function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간 (이곳 오두막에는 비옷 없음)
+function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간, NAMWON = 남원읍 돌창고 (비옷은 라산이네 오두막에만)
   if (!S.running || S.stage !== from) return;
   S.cabinFrom = from;
   changeStage(CABIN, null);
-  showBubble(from === SEO ? '🏠 한씨네 오두막' : '🏠 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
+  showBubble(`🏠 ${CABIN_NAMES[from].slice(5)}`, '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
 }
 function exitCabin() {
   if (!S.running || S.stage !== CABIN) return;
   changeStage(S.cabinFrom, null);
-  S.char = { ...CABIN_DOOR }; positionChar();   // 마구간 문 앞으로 나옴
+  S.char = { ...cabinDoor(S.cabinFrom) }; positionChar();   // 마구간(남원읍은 돌창고) 문 앞으로 나옴
 }
 /* ---------------- 비밀 공간 3-3·5-3 물류창고 (키우기): 상점의 일부라 상점이 닫힐 때(밤·아침)는 못 들어가고, 밤이 되면 밖으로 나감 ---------------- */
 function enterWare(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간
@@ -5581,6 +5655,7 @@ const I18N_EN = [
   ['1-2. 고급 상점', '1-2. Luxury Shop'],
   ['3-1. 라산이네 오두막', '3-1. Rasan\'s Cabin'],
   ['5-1. 한씨네 오두막', '5-1. Han\'s Cabin'],
+  ['7-1. 남원읍 오두막', '7-1. Namwon Cabin'],
   ['3-3. 제주시 물류창고', '3-3. Jeju-si Warehouse'],
   ['5-3. 서귀포 물류창고', '5-3. Seogwipo Warehouse'],
   ['해녀들이 불을 쬐며 몸을 녹이던 쉼터는?', 'Where did haenyeo warm up by the fire?'],
@@ -5859,6 +5934,8 @@ const I18N_EN = [
   [' 몸국의 온기가 사라졌어요', ' The Momguk\'s warmth wore off'],
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
+  ['🏠 남원읍 오두막', '🏠 Namwon Cabin'],
+  ['돌창고', 'Stone Storehouse'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
   ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it, to go back out</small>'],
   ['🔒 물류창고 문이 닫혀 있어요', '🔒 The Warehouse is closed'],
@@ -6036,7 +6113,7 @@ const I18N_EN = [
   ['<span>아직 모은 게 없어요</span>', '<span>Nothing collected yet</span>'],
   ['💢 수압 -{0}%', '💢 Pressure -{0}%'],
   ['💦 숨이 차요 -{0}%', '💦 Out of breath -{0}%'],
-  ['제주 아이의 하루 (데모)', 'A Jeju Kid\'s Day (Demo)'],
+  ['제주 아이의 하루', 'A Jeju Kid\'s Day'],
   ['🍊 제주 아이의 하루', '🍊 A Jeju Kid\'s Day'],
   ['해가 지기 전에! 우리 동네에서 한라산까지 제주를 탐험해요', 'Before the sun sets! Explore Jeju from My Neighborhood to Hallasan'],
   ['제한 시간 10분', '10-minute time limit'],
