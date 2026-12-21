@@ -1842,7 +1842,7 @@ Object.entries(JOBS).forEach(([id, j]) => {
   const b = document.createElement('button');
   b.className = 'choice'; b.dataset.job = id;
   b.innerHTML = `${j.icon} ${j.name}<small>${j.desc.join('<br>')}</small>`;
-  b.onclick = () => { S.job = id; showScreen('dongScreen'); };
+  b.onclick = () => { S.job = id; $('#seoHomeBtn').hidden = !rpg(); showScreen('dongScreen'); };   // 고향 '서귀포'는 키우기에서만
   $('#jobChoices').appendChild(b);
 });
 DONGS.forEach((d, i) => {
@@ -1852,11 +1852,23 @@ DONGS.forEach((d, i) => {
   b.onclick = () => startGame(i);
   $('#dongChoices').appendChild(b);
 });
+{   // 키우기에만: 고향 '서귀포'를 고르면 서귀포 시내에서 시작
+  const b = document.createElement('button');
+  b.className = 'choice'; b.id = 'seoHomeBtn'; b.hidden = true;
+  b.innerHTML = `${STAGES[SEOGWIPO].icon}<br>서귀포`;
+  b.onclick = () => startGame(HOME_SEO);
+  $('#dongChoices').appendChild(b);
+}
 
+// 키우기의 고향 '서귀포': startGame(HOME_SEO)이면 서귀포 시내 SEO_START에서 시작하고, 모래시계로 부활할 때도 그곳으로 돌아감 (S.home = 'seo')
+const HOME_SEO = 'seo', SEO_START = { x: 20, y: 85 };
+function homeName(s = S) { return s.home === HOME_SEO ? '서귀포' : DONGS[s.startDong].name; }   // 출발한 곳 이름
 function startGame(dongIdx) {
+  const seoHome = dongIdx === HOME_SEO && rpg();   // 키우기 고향 서귀포: 우리 동네 대신 서귀포 시내에서 시작
+  if (dongIdx === HOME_SEO) dongIdx = 0;          // 우리 동네로 올 때 설 자리는 도두동 (서귀포 고향이면 쓰지 않음)
   const total = S.diff === 'practice' ? 600 : 300;
   Object.assign(S, {
-    total, remaining: total, hp: 100, stage: 0, startDong: dongIdx, coat: false, raincoat: false,
+    total, remaining: total, hp: 100, stage: 0, startDong: dongIdx, home: seoHome ? HOME_SEO : null, coat: false, raincoat: false,
     rain: pickNextRain([]), stay: 0, running: true, paused: false, inQuiz: false, quiz: null, target: null, pending: null,
     rainT: 0,                      // 비바람 지역이 바뀌기까지 흐른 시간
     clearSky: false, rainSaved: [],   // U키: 모든 지역 맑음 고정과, 풀었을 때 되돌릴 비 오는 지역 (게임마다 꺼진 채 시작)
@@ -1925,6 +1937,7 @@ function startGame(dongIdx) {
   S.coinItems = STAGES.map((_, i) => placeCoins(i));
   S.orchard = ALL_FRUIT.map(() => 0);   // 남원읍(과 뒷마당) 감귤나무마다 감귤이 다시 열리는 시각(S.clock). 지나면 딸 수 있음
   S.monsters = placeMonsters(2);   // 중산간 휴지조각 몬스터: 연습 1마리, 재미 2마리, 매운맛 4마리
+  if (seoHome) { S.stage = SEOGWIPO; S.char = { ...SEO_START }; }   // 고향 서귀포: 서귀포 시내에서 시작
   renderStage();
   updateHud();
   if (S.diff === 'hot') announceWeather(`${job().icon} ${job().name} · ${DONGS[dongIdx].name}에서 출발!`, [...job().desc]);   // 무작위로 정해진 직업과 동네 알림
@@ -5165,6 +5178,7 @@ function placeCoins(s) {
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
   if (s === BAKERY) things.push(BAKERY_IN, BAKER_FRONT);   // 빵집 문 앞·주인 앞
+  if (s === SEOGWIPO) things.push(SEO_START);   // 고향 서귀포의 출발 자리
   if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : switchAt() || ROOM_IN_R);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
   const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? midTrees().map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
@@ -6209,7 +6223,7 @@ function renderMemory() {
   if (!m) { $('#memoryInfo').innerHTML = '아직 저장된 여행 기억이 없어요.<br>🌱 키우기(RPG)를 하다가 화면 왼쪽 위의 💾 저장하기를 누르면 여기에 남아요.'; return; }
   const j = JOBS[s.job] || job(), day = Math.floor((s.clock + DAY_CYCLE - NIGHT_TO) / DAY_CYCLE) + 1, t = new Date(m.at);
   const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  $('#memoryInfo').innerHTML = `🌱 키우기 · ${j.icon} ${j.name} · 출발: ${DONGS[s.startDong].name}<br>`
+  $('#memoryInfo').innerHTML = `🌱 키우기 · ${j.icon} ${j.name} · 출발: ${homeName(s)}<br>`
     + `📅 여행 ${day}일째 · ⭐ 레벨 ${s.level} · ❤️ 체력 ${s.hp}% · 🪙 ${s.coins}코인<br>`
     + `📍 ${m.place}<br><small>🕒 ${hm}에 저장함</small>`;
 }
@@ -6259,10 +6273,11 @@ function revive() {
   ['mapModal', 'shopModal', 'bagModal', 'dogamModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
   S.paused = false; S.danger = null; S.jump = null; S.hp = 50;   // 레벨·장비·음식·코인은 모두 그대로
   S.exp = Math.max(0, S.exp - REVIVE_EXP);
-  changeStage(0, S.startDong);   // 처음에 고른 동네로
+  if (S.home === HOME_SEO) { changeStage(SEOGWIPO, null); S.char = { ...SEO_START }; positionChar(); }   // 고향 서귀포: 서귀포 시내로
+  else changeStage(0, S.startDong);   // 처음에 고른 동네로
   S.target = null; S.pending = null; S.path = null; els.target.style.display = 'none';
   updateHud();
-  showBubble('⏳ 해지기 전으로 돌아왔다!', `모래시계 1개를 써서 ${DONGS[S.startDong].name}에서 체력 50%로 다시 시작해요. (남은 모래시계 ${S.food.glass}개)<br>레벨·장비·음식·코인은 그대로예요. ⭐ 경험치 -${REVIVE_EXP} (${expText()}) · 🏅 점수 -${REVIVE_SCORE}`);
+  showBubble('⏳ 해지기 전으로 돌아왔다!', `모래시계 1개를 써서 ${homeName()}에서 체력 50%로 다시 시작해요. (남은 모래시계 ${S.food.glass}개)<br>레벨·장비·음식·코인은 그대로예요. ⭐ 경험치 -${REVIVE_EXP} (${expText()}) · 🏅 점수 -${REVIVE_SCORE}`);
 }
 function end(type, reason) {
   if (!S.running) return;
@@ -6295,7 +6310,7 @@ function end(type, reason) {
     (score ? `<b style="font-size:18px;color:var(--accent)">🏅 ${score.total.toLocaleString()}점</b><br>${score.total >= PRAISE ? '<b style="font-size:16px;color:var(--accent2)">👏 잘하시네요!</b><br>' : ''}${score.parts.length ? `<small>${score.parts.join(' · ')}</small><br>` : ''}` : '') +
     (reason === 'quiz' ? `<b style="color:#e04848">📝 제주 퀴즈를 2번 모두 틀렸어요 (정답: ${S.quiz.answer})</b><br>` : '') +
     (duringQuiz ? `<b style="color:#e04848">📝 퀴즈를 푸는 동안 ${type === 'draw' ? '체력이 다 떨어졌어요' : '해가 졌어요'} (정답: ${S.quiz.answer})</b><br>` : '') +
-    `${DIFF_NAME[S.diff]} · ${job().icon} ${job().name} · 출발: ${DONGS[S.startDong].name}<br>` +
+    `${DIFF_NAME[S.diff]} · ${job().icon} ${job().name} · 출발: ${homeName()}<br>` +
     `남은 체력 ${S.hp}% · ${rpg() ? `⭐ 레벨 ${S.level}${isNative() ? ' 🧡 제주 토박이' : ''} · 여행 ${dayCount()}일째` : `남은 시간 ${fmt(S.remaining)}`} · 등산복 ${S.coat ? '🧥 찾음' : '못 찾음'}` +
     (S.raincoat ? (S.job === 'beekeeper' ? ' · ☔ 비옷(처음부터)' : ' · ☔ 비옷 찾음') : '') + '<br>' +
     [0, 1, 2, 3].map(i => `${STAGES[i].icon} ${count(i)}개`).join(' · ') + '<br><b>📖 나의 도감</b>';
