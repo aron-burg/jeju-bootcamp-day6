@@ -422,6 +422,16 @@
 
   .hotspot { position:absolute; z-index:2; cursor:pointer; border-radius:8px; }   /* 그림 속 누를 수 있는 곳 (집·문) */
   .hotspot.door:hover { background:rgba(255,240,200,.18); outline:2px dashed rgba(255,240,200,.7); }
+  /* 라산이네 오두막 문 옆 전등 스위치 (벽등 아래). 꺼져 있으면 어둠 속에서도 보이도록 작은 초록 불이 켜짐 */
+  .light-switch { position:absolute; left:17.3%; top:45.6%; width:2.1%; height:6%; min-width:12px; z-index:7; cursor:pointer; background:#f6f3ec; border:1px solid #b9ae9c; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .light-switch i { position:absolute; left:28%; right:28%; top:14%; height:38%; border-radius:2px; background:#e4ded2; border:1px solid #a99f8e; transition:top .12s; }
+  .light-switch.off { filter:brightness(.6); }
+  .light-switch.off i { top:48%; }
+  .light-switch::after { content:''; position:absolute; left:50%; top:-9px; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:#7dff9a; box-shadow:0 0 6px 2px #7dff9a; opacity:0; }
+  .light-switch.off::after { opacity:1; }
+  .light-switch:hover { outline:2px dashed rgba(255,240,200,.8); outline-offset:2px; }
+  #scene.lights-off .lamp-glow { display:none; }
+  #scene.lights-off .lamp-bulb { fill:#6d6455; }
   /* 키우기: 성산 일출봉 ↔ 서귀포 시내 포탈 (누르거나 앞에서 Z(ㅋ) 키) */
   /* 세로로 길쭉한 직사각형 문: 돌 테두리 안에서 빛의 물결이 위로 흐름 */
   .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(30px,4vw,40px); aspect-ratio:1 / 1.9; cursor:pointer;
@@ -759,6 +769,11 @@ const STAGES = [
   { name:'붉은오름', icon:'⛰️', label:'4-2', ground:'transparent', art:'halla', decor:[], items:[] },
   // 비밀 스테이지 1-3 관덕정 (모든 난이도): 우리 동네 위쪽 끝으로 걸어가면 들어감. 오래된 정자가 있는 쉼터. 비밀이라 날씨(비바람·추위)가 없음. 지도·진행도에는 없음
   { name:'관덕정', icon:'🍃', label:'1-3', secret:true, ground:'transparent', art:'gwandeok', decor:[], items:[] },
+  // 비밀 스테이지 3-5 오두막 침실·3-6 오두막 2층 (모든 난이도): 라산이네 오두막 오른쪽 끝 = 침실, 침실의 계단 = 2층. 지도·진행도에는 없음
+  { name:'오두막 침실', icon:'🛏️', label:'3-5', secret:true, ground:'transparent', art:'bedroom', decor:[], items:[] },
+  { name:'오두막 2층', icon:'🪜', label:'3-6', secret:true, ground:'transparent', art:'loft', decor:[], items:[] },
+  // 비밀 스테이지 5-4 한씨네 오두막 뒷마당 (키우기에만): 한씨네 오두막 오른쪽 끝으로 나감. 왼쪽은 오두막 바깥벽, 오른쪽은 텃밭, 오른쪽 끝은 투명한 벽. 지도·진행도에는 없음
+  { name:'한씨네 오두막 뒷마당', icon:'🥬', label:'5-4', secret:true, ground:'transparent', art:'yard', decor:[], items:[] },
 ];
 const GDJ = 16;                         // 비밀 스테이지 1-3 관덕정 번호
 const GDJ_SIGN = { x: 31.5, y: 41 };    // 우리 동네 위쪽의 "⬆ 관덕정" 표지판 (기둥 아래 끝, 장면 기준 %)
@@ -811,7 +826,7 @@ const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
 const SHOP_IN = { x: 13, y: 76 };      // 상점 안 출입문 앞
-function floorTop() { return S.stage === CABIN || S.stage === SHOP || S.stage === WARE ? 64 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
+function floorTop() { return inCabinRooms() || S.stage === SHOP || S.stage === WARE ? 64 : S.stage === YARD ? 63 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
 const CABIN_DOOR = { x: 85, y: 48 };   // 중산간 마구간 문 앞 (장면 기준 %)
 const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
 // 중산간 오두막 그림(마구간 집)과 문 앞 둘레 (장면 기준 %): 이 안에서 Z(ㅋ)를 누르면 오두막으로 들어감. 코인·수집품은 놓지 않음
@@ -822,6 +837,17 @@ const NAM_DOOR = { x: 9, y: 56 };
 const NAM_AREA = { x0: 2, x1: 16, y0: 33, y1: 60 };
 function inNamCabinArea(p) { return p.x >= NAM_AREA.x0 && p.x <= NAM_AREA.x1 && p.y >= NAM_AREA.y0 && p.y <= NAM_AREA.y1; }
 function cabinDoor(from) { return from === NAMWON ? NAM_DOOR : CABIN_DOOR; }   // 오두막에서 나왔을 때 서는 자리
+// 라산이네 오두막의 방들 (모든 난이도): 오두막(거실) 오른쪽 끝 → 3-5 오두막 침실, 침실 오른쪽 계단 → 3-6 오두막 2층
+// 키우기: 한씨네 오두막 오른쪽 끝 → 5-4 한씨네 오두막 뒷마당 (오른쪽 끝은 투명한 벽). 모두 비밀 스테이지. 오두막에서 온 곳(S.cabinFrom)은 그대로 둠
+const BEDROOM = 17, LOFT = 18, YARD = 19;
+const ROOM_IN_L = { x: 9, y: 80 }, ROOM_IN_R = { x: 91, y: 80 };   // 옆 방에서 걸어 들어올 때 서는 자리 (왼쪽에서 오면 왼쪽, 오른쪽에서 오면 오른쪽)
+const BED_STAIRS = { x: 72, y: 72 }, LOFT_STAIRS = { x: 84, y: 78 };   // 침실 계단 아래, 2층 계단 구멍 앞
+const YARD_DOOR = { x: 21.3, y: 67 };   // 뒷마당에서 오두막으로 들어가는 뒷문 앞
+const SWITCH_AT = { x: 19.5, y: 70 };   // 라산이네 오두막 문 옆 전등 스위치 앞
+const YARD_WALL_MSG = ['🚧 더 갈 수 없어요', '뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.'];
+function inCabinRooms(s = S.stage) { return s === CABIN || s === BEDROOM || s === LOFT; }   // 오두막 안 (밤에도 어둡지 않음. 단, 라산이네는 전등을 끄면 어두워짐)
+function inRasanHouse(s = S.stage) { return s === CABIN && S.cabinFrom === 2 || s === BEDROOM || s === LOFT; }   // 라산이네 오두막 전체 (스위치 하나로 전등이 켜지고 꺼짐)
+function cabinSide() { return S.cabinFrom === 2 ? BEDROOM : S.cabinFrom === SEO && rpg() ? YARD : 0; }   // 오두막 오른쪽 끝으로 가면 나오는 곳 (없으면 0: 밖으로 나감)
 // 물류창고: 중산간 상점 안 오른쪽 바닥의 사다리와 그 앞, 창고 안 사다리 앞. 어둠 때문에 30초마다 체력 -5% 또는 -10% (체력 10% 이하면 줄지 않음)
 const WARE = 13, WARE_LADDER = { x: 90, y: 72 }, WARE_DOOR = { x: 82, y: 80 };
 const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 물류창고' };
@@ -1671,7 +1697,7 @@ function startGame(dongIdx) {
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
-    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
+    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, lightOff: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
@@ -3342,7 +3368,7 @@ function artModernCabin() {
   let beams = '';   // 천장 서까래
   for (let x = -20; x < 1000; x += 125) beams += `<path d="M${x} 0 L${x + 40} 0 L${x + 52} 34 L${x + 12} 34 Z" fill="#9c7448"/>`;
   const pendant = x => `<path d="M${x} 34 V118" stroke="#222" stroke-width="2"/><path d="M${x - 30} 150 Q${x - 30} 116 ${x} 116 Q${x + 30} 116 ${x + 30} 150 Z" fill="#26282b"/>
-    <ellipse cx="${x}" cy="150" rx="30" ry="5" fill="#ffe7a8"/><ellipse cx="${x}" cy="178" rx="70" ry="34" fill="url(#mcglow)"/>`;
+    <ellipse class="lamp-bulb" cx="${x}" cy="150" rx="30" ry="5" fill="#ffe7a8"/><ellipse class="lamp-glow" cx="${x}" cy="178" rx="70" ry="34" fill="url(#mcglow)"/>`;
   let books = '';
   [['#2f5d62', 20], ['#e0a458', 16], ['#5e7d4e', 22], ['#c8553d', 14], ['#3d405b', 18]].forEach(([c, h], i) => { books += `<rect x="${640 + i * 13}" y="${200 - h}" width="11" height="${h}" rx="1.5" fill="${c}"/>`; });
   let leaves = '';  // 몬스테라
@@ -3373,12 +3399,12 @@ function artModernCabin() {
     <path d="M320 70 V370 M425 70 V370 M215 250 H530" stroke="#24262a" stroke-width="6"/>
     <rect x="205" y="370" width="335" height="10" rx="2" fill="#d4c6b0"/>
     ${pendant(470)}${pendant(690)}
-    <!-- 출입문 (왼쪽): 매끈한 짙은 회색 문과 긴 손잡이, 옆 벽등 -->
+    <!-- 출입문 (왼쪽): 매끈한 짙은 회색 문과 긴 손잡이, 옆 벽등. 벽등 아래 전등 스위치는 장면 위의 버튼(.light-switch)으로 따로 그림 -->
     <rect x="34" y="222" width="127" height="236" rx="3" fill="#c9bba5"/>
     <rect x="44" y="232" width="107" height="222" rx="2" fill="#3c4046"/>
     <rect x="52" y="240" width="91" height="206" rx="2" fill="none" stroke="#4b5057" stroke-width="2"/>
     <rect x="128" y="305" width="7" height="82" rx="3.5" fill="#c9a86a"/>
-    <rect x="176" y="268" width="14" height="26" rx="4" fill="#26282b"/><ellipse cx="183" cy="300" rx="22" ry="12" fill="url(#mcglow)"/>
+    <rect x="176" y="268" width="14" height="26" rx="4" fill="#26282b"/><ellipse class="lamp-glow" cx="183" cy="300" rx="22" ry="12" fill="url(#mcglow)"/>
     <!-- 떠 있는 선반: 책, 화분, 사진 -->
     <rect x="610" y="200" width="200" height="9" rx="2" fill="#7a5532"/>
     ${books}
@@ -3545,6 +3571,201 @@ function artCabin() {
     <ellipse cx="700" cy="640" rx="130" ry="30" fill="none" stroke="#f3ead0" stroke-width="4" stroke-dasharray="10 8"/>
   </svg>`;
 }
+// 3-5 오두막 침실 (라산이네 오두막 오른쪽): 거실과 같은 밝은 원목 느낌. 왼쪽은 거실로 가는 통로, 가운데 침대, 오른쪽은 2층으로 오르는 계단
+function artBedroom() {
+  const R = i => prand(i + 37000);
+  let floor = '';
+  for (let i = 0; i < 12; i++) { const y = 440 + i * i * 2.1 + i * 2; floor += `<path d="M0 ${y.toFixed(1)} H1000" stroke="#b98d5c" stroke-width="${(1 + i * .15).toFixed(2)}" opacity=".55"/>`; }
+  for (let i = 0; i < 16; i++) { const x = 40 + i * 62, y0 = 440 + R(i) * 120, y1 = Math.min(720, y0 + 60 + R(i + 40) * 140); floor += `<path d="M${x + (y0 - 440) * .05} ${y0.toFixed(1)} L${x + (y1 - 440) * .05} ${y1.toFixed(1)}" stroke="#b98d5c" stroke-width="1.6" opacity=".45"/>`; }
+  let beams = '';
+  for (let x = -20; x < 860; x += 125) beams += `<path d="M${x} 0 L${x + 40} 0 L${x + 52} 34 L${x + 12} 34 Z" fill="#9c7448"/>`;
+  let slats = '';   // 침대 뒤 원목 루버 벽
+  for (let x = 196; x < 560; x += 18) slats += `<rect x="${x}" y="110" width="12" height="322" fill="${R(x) > .5 ? '#c69a68' : '#bb8f5d'}"/>`;
+  let pass = '';    // 거실로 가는 통로 너머로 보이는 거실 루버 벽
+  for (let x = 18; x < 112; x += 18) pass += `<rect x="${x}" y="70" width="12" height="362" fill="${R(x + 7) > .5 ? '#c69a68' : '#bb8f5d'}"/>`;
+  // 2층으로 오르는 원목 계단: 아래 왼쪽에서 위 오른쪽 천장 구멍까지
+  let steps = '';
+  for (let i = 0; i < 10; i++) {
+    const x = 628 + i * 34, y = 418 - i * 42;
+    steps += `<rect x="${x}" y="${y}" width="96" height="15" rx="3" fill="#c28d5c"/><rect x="${x}" y="${y + 13}" width="96" height="5" rx="2" fill="#8a5f37"/>`;
+  }
+  let rods = '';    // 검은 쇠 난간 기둥
+  for (let i = 0; i < 10; i++) { const x = 700 + i * 34, y = 418 - i * 42; rods += `<path d="M${x} ${y} V${y - 92}" stroke="#26282b" stroke-width="3.5"/>`; }
+  const lamp = (x, y) => `<ellipse class="lamp-glow" cx="${x}" cy="${y + 6}" rx="62" ry="40" fill="url(#bdglow)"/>
+    <path d="M${x - 18} ${y} L${x - 12} ${y - 30} H${x + 12} L${x + 18} ${y} Z" fill="#f2e6cc"/><rect class="lamp-bulb" x="${x - 12}" y="${y - 3}" width="24" height="4" rx="2" fill="#ffe7a8"/>
+    <path d="M${x} ${y} V${y + 24}" stroke="#8a6a44" stroke-width="4"/><ellipse cx="${x}" cy="${y + 26}" rx="12" ry="4" fill="#8a6a44"/>`;
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="bdwall" x2="0" y2="1"><stop offset="0" stop-color="#f4efe6"/><stop offset="1" stop-color="#e6ddcf"/></linearGradient>
+      <linearGradient id="bdfloor" x2="0" y2="1"><stop offset="0" stop-color="#d9b27f"/><stop offset="1" stop-color="#c99c66"/></linearGradient>
+      <radialGradient id="bdglow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".6"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bdduvet" x2="0" y2="1"><stop offset="0" stop-color="#f7f4ee"/><stop offset="1" stop-color="#e4ddd0"/></linearGradient>
+    </defs>
+    <rect width="1000" height="720" fill="url(#bdwall)"/>
+    <!-- 거실로 가는 통로 (왼쪽) -->
+    <rect x="10" y="62" width="112" height="372" fill="#e9dfcf"/>${pass}
+    <rect x="4" y="56" width="124" height="10" fill="#b88b59"/><rect x="4" y="56" width="10" height="378" fill="#b88b59"/><rect x="118" y="56" width="10" height="378" fill="#b88b59"/>
+    <!-- 천장 서까래와 2층으로 뚫린 천장 -->
+    <rect width="1000" height="34" fill="#b88b59"/>${beams}
+    <rect x="860" y="0" width="140" height="40" fill="#5a4330"/><rect x="852" y="34" width="148" height="8" fill="#9c7448"/>
+    <!-- 침대 뒤 원목 루버 벽과 액자 -->
+    ${slats}
+    <rect x="300" y="150" width="160" height="104" rx="3" fill="#fff" stroke="#26282b" stroke-width="5"/>
+    <rect x="312" y="162" width="136" height="80" fill="#cfe6f5"/>
+    <path d="M312 242 L360 196 Q380 180 400 192 L448 226 V242 Z" fill="#6f8f9e"/><path d="M372 190 Q380 184 390 188 L384 196 Z" fill="#fff"/>
+    <!-- 바닥, 걸레받이, 러그와 실내화 -->
+    <rect y="432" width="1000" height="288" fill="url(#bdfloor)"/>${floor}
+    <rect y="428" width="1000" height="8" fill="#f8f5ef"/><rect y="436" width="1000" height="3" fill="#000" opacity=".08"/>
+    <ellipse cx="380" cy="600" rx="220" ry="52" fill="#e9dcc6"/><ellipse cx="380" cy="600" rx="190" ry="38" fill="none" stroke="#c9b190" stroke-width="4"/>
+    <ellipse cx="300" cy="620" rx="18" ry="8" fill="#f3ead8"/><ellipse cx="330" cy="624" rx="18" ry="8" fill="#f3ead8"/>
+    <!-- 침대: 패브릭 헤드보드, 흰 이불, 쿠션 -->
+    <ellipse cx="380" cy="520" rx="230" ry="16" fill="#000" opacity=".1"/>
+    <rect x="216" y="300" width="328" height="132" rx="22" fill="#8aa39a"/>
+    <rect x="228" y="312" width="304" height="108" rx="16" fill="none" stroke="#7b968c" stroke-width="3"/>
+    <rect x="196" y="410" width="368" height="104" rx="14" fill="#e9e2d4"/>
+    <rect x="200" y="392" width="360" height="104" rx="18" fill="url(#bdduvet)"/>
+    <path d="M200 452 H560" stroke="#d8cfbf" stroke-width="3"/>
+    <rect x="196" y="440" width="368" height="62" rx="16" fill="#e8b04c" opacity=".85"/>
+    <rect x="238" y="360" width="104" height="48" rx="16" fill="#fff"/><rect x="418" y="360" width="104" height="48" rx="16" fill="#fff"/>
+    <rect x="330" y="372" width="74" height="40" rx="12" fill="#c8553d" opacity=".85"/>
+    <path d="M208 512 l-4 16 M552 512 l4 16" stroke="#5a3d22" stroke-width="6" stroke-linecap="round"/>
+    <!-- 침대 옆 협탁과 스탠드 (불이 꺼지면 함께 꺼짐) -->
+    <rect x="140" y="400" width="52" height="60" rx="5" fill="#a8754a"/><rect x="146" y="426" width="40" height="4" fill="#7a5532"/>
+    <rect x="568" y="400" width="52" height="60" rx="5" fill="#a8754a"/><rect x="574" y="426" width="40" height="4" fill="#7a5532"/>
+    ${lamp(166, 370)}${lamp(594, 370)}
+    <rect x="578" y="392" width="16" height="8" rx="2" fill="#3d405b"/>
+    <!-- 계단 (오른쪽) -->
+    <path d="M628 436 L968 16" stroke="#8a5f37" stroke-width="14" stroke-linecap="round"/>
+    ${steps}
+    ${rods}<path d="M700 326 L1006 -52" stroke="#26282b" stroke-width="5" stroke-linecap="round"/>
+    <rect x="640" y="436" width="110" height="4" fill="#000" opacity=".08"/>
+    <!-- 계단 아래 화분 -->
+    <path d="M880 404 L888 448 H924 L932 404 Z" fill="#d9d2c5"/>
+    <path d="M906 404 q-26 -40 -6 -70 q10 30 6 70 q6 -40 30 -56 q-8 34 -30 56" fill="#3a9157"/>
+  </svg>`;
+}
+// 3-6 오두막 2층: 뾰족한 지붕 아래 다락방. 가운데 박공벽에 둥근 창문 하나, 오른쪽 바닥에 침실로 내려가는 계단 구멍
+function artLoft() {
+  const R = i => prand(i + 38000);
+  let roof = '';   // 비스듬한 천장 판자
+  for (let i = 0; i < 14; i++) { const t = i / 13; roof += `<path d="M${500 - 500 * t} ${(0 + 300 * t).toFixed(1)} L${500 - 500 * t - 40} ${(300 * t + 20).toFixed(1)}" stroke="#9c7448" stroke-width="2" opacity=".5"/><path d="M${500 + 500 * t} ${(300 * t).toFixed(1)} L${500 + 500 * t + 40} ${(300 * t + 20).toFixed(1)}" stroke="#9c7448" stroke-width="2" opacity=".5"/>`; }
+  let floor = '';
+  for (let i = 0; i < 12; i++) { const y = 440 + i * i * 2.1 + i * 2; floor += `<path d="M0 ${y.toFixed(1)} H1000" stroke="#a67a4a" stroke-width="${(1 + i * .15).toFixed(2)}" opacity=".5"/>`; }
+  let books = '';
+  for (let i = 0; i < 9; i++) books += `<rect x="${40 + i * 15}" y="${372 - R(i) * 14}" width="12" height="${36 + R(i) * 14}" rx="1.5" fill="${['#2f5d62', '#e0a458', '#5e7d4e', '#c8553d', '#3d405b'][i % 5]}"/>`;
+  let bulbs = '';  // 양쪽 지붕 비탈을 따라 늘어진 꼬마전구 (불이 꺼지면 함께 꺼짐)
+  for (let i = 0; i < 9; i++) { const t = (i + .5) / 9, x = 150 + t * 260, y = 226 - t * 150 + Math.sin(t * Math.PI) * 26; [x, 1000 - x].forEach(bx => { bulbs += `<circle class="lamp-glow" cx="${bx.toFixed(1)}" cy="${y.toFixed(1)}" r="16" fill="url(#lfglow)"/><circle class="lamp-bulb" cx="${bx.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#ffe7a8"/>`; }); }
+  let rail = '';   // 계단 구멍 둘레 난간
+  for (let x = 742; x <= 982; x += 30) rail += `<path d="M${x} 452 V392" stroke="#26282b" stroke-width="4"/>`;
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <radialGradient id="lfglow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="lfwall" x2="0" y2="1"><stop offset="0" stop-color="#f6efe2"/><stop offset="1" stop-color="#e8dcc8"/></linearGradient>
+      <linearGradient id="lffloor" x2="0" y2="1"><stop offset="0" stop-color="#cfa46f"/><stop offset="1" stop-color="#bb8d58"/></linearGradient>
+    </defs>
+    <!-- 비스듬한 천장 -->
+    <rect width="1000" height="720" fill="#c69a68"/>${roof}
+    <!-- 박공벽과 마룻대 -->
+    <path d="M120 440 V262 L500 34 L880 262 V440 Z" fill="url(#lfwall)"/>
+    <path d="M120 262 L500 34 L880 262" stroke="#8a5f37" stroke-width="14" fill="none" stroke-linejoin="round"/>
+    <path d="M300 152 H700" stroke="#9c7448" stroke-width="12"/><path d="M500 34 V152" stroke="#9c7448" stroke-width="10"/>
+    <!-- 둥근 창문 하나: 바깥 하늘과 오름 -->
+    <circle cx="500" cy="250" r="78" style="fill:var(--win-sky,#bfe6ff)"/>
+    <path d="M422 280 Q470 236 520 262 Q556 240 578 262 V330 H422 Z" fill="#7fa65a"/>
+    <path d="M422 300 Q500 284 578 300 V330 H422 Z" fill="#5d8a42"/>
+    <circle cx="500" cy="250" r="78" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <circle cx="500" cy="250" r="78" fill="none" stroke="#24262a" stroke-width="10"/>
+    <path d="M500 172 V328 M422 250 H578" stroke="#24262a" stroke-width="6"/>
+    <rect x="412" y="330" width="176" height="10" rx="2" fill="#d4c6b0"/>
+    <!-- 창가의 망원경 -->
+    <path d="M610 432 L640 376 M670 432 L640 376 M640 432 V376" stroke="#3d405b" stroke-width="4"/>
+    <rect x="600" y="348" width="80" height="16" rx="6" fill="#3d405b" transform="rotate(-24 640 356)"/>
+    ${bulbs}
+    <!-- 왼쪽 낮은 책장과 빈백 -->
+    <rect x="30" y="360" width="150" height="80" rx="4" fill="#a8754a"/><rect x="30" y="396" width="150" height="5" fill="#7a5532"/>${books}
+    <rect x="36" y="404" width="40" height="30" rx="4" fill="#e9dcc6"/><rect x="84" y="410" width="34" height="24" rx="4" fill="#c8553d"/>
+    <!-- 바닥 -->
+    <rect y="432" width="1000" height="288" fill="url(#lffloor)"/>${floor}
+    <rect y="428" width="1000" height="8" fill="#e8dcc8"/>
+    <!-- 바닥 매트와 쿠션, 이불 -->
+    <rect x="200" y="470" width="300" height="70" rx="20" fill="#e9e2d4"/><rect x="200" y="492" width="300" height="48" rx="18" fill="#2a9d8f"/>
+    <rect x="214" y="472" width="70" height="30" rx="12" fill="#fff"/>
+    <ellipse cx="610" cy="560" rx="66" ry="40" fill="#e8b04c"/><ellipse cx="604" cy="548" rx="44" ry="20" fill="#f0c56d"/>
+    <!-- 계단 구멍 (오른쪽): 아래 침실로 내려가는 계단 끝이 보임 -->
+    <path d="M730 452 H1000 V540 H700 Z" fill="#4a3826"/>
+    <rect x="760" y="466" width="240" height="14" rx="3" fill="#c28d5c"/><rect x="740" y="494" width="260" height="14" rx="3" fill="#b07f50"/><rect x="722" y="522" width="278" height="12" rx="3" fill="#9c7046"/>
+    <path d="M730 452 H1000" stroke="#8a5f37" stroke-width="6"/>
+    ${rail}<path d="M736 392 H1000" stroke="#26282b" stroke-width="6" stroke-linecap="round"/>
+  </svg>`;
+}
+// 5-4 한씨네 오두막 뒷마당 (키우기): 왼쪽은 오두막 바깥벽(통나무벽·돌 굴뚝·뒷문·창문·장작), 오른쪽은 돌담 아래 텃밭. 위쪽은 하늘이 보이도록 비워 둠
+function artYard() {
+  const R = i => prand(i + 39000);
+  let logs = '';   // 통나무 벽: 안쪽 판자와 같은 색
+  for (let y = 70; y < 440; y += 34) logs += `<rect x="0" y="${y}" width="372" height="32" rx="15" fill="${((y - 70) / 34) % 2 ? '#9c6a3c' : '#a87545'}"/><circle cx="366" cy="${y + 16}" r="15" fill="#c79361" stroke="#7a4f2a" stroke-width="3"/><circle cx="366" cy="${y + 16}" r="6" fill="none" stroke="#9c6a3c" stroke-width="2"/>`;
+  let stones = '';  // 돌 굴뚝 (안쪽 벽난로와 이어짐)
+  for (let y = 0; y < 440; y += 26) for (let k = 0; k < 3; k++) stones += `<rect x="${246 + k * 26 + ((y / 26) % 2) * 12}" y="${y}" width="${24}" height="23" rx="6" fill="${['#8d8f93', '#7c7e82', '#9a9ca0'][(k + y / 26) % 3]}"/>`;
+  let wood = '';    // 장작 더미
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 5 - r; k++) { const cx = 46 + k * 26 + r * 13, cy = 428 - r * 22; wood += `<circle cx="${cx}" cy="${cy}" r="12" fill="#c79361" stroke="#7a4f2a" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="4" fill="none" stroke="#9c6a3c" stroke-width="1.5"/>`; }
+  let wall = '';    // 텃밭 뒤 현무암 돌담
+  for (let i = 0; i < 34; i++) { const x = 380 + i * 19 + R(i) * 6, y = 286 + R(i + 50) * 8; wall += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(11 + R(i + 90) * 4).toFixed(1)}" ry="${(9 + R(i + 130) * 3).toFixed(1)}" fill="${i % 3 ? '#3e3f42' : '#4b4c50'}"/>`; }
+  for (let i = 0; i < 32; i++) { const x = 390 + i * 19.5 + R(i + 170) * 6, y = 270 + R(i + 210) * 6; wall += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(10 + R(i + 250) * 4).toFixed(1)}" ry="${(8 + R(i + 290) * 3).toFixed(1)}" fill="${i % 2 ? '#45464a' : '#38393c'}"/>`; }
+  const bed = (x0, x1, y, h) => `<path d="M${x0} ${y} H${x1} L${x1 + 14} ${y + h} H${x0 - 14} Z" fill="#6b4a2e"/><path d="M${x0 + 6} ${y + 4} H${x1 - 6} L${x1 + 6} ${y + h - 8} H${x0 - 6} Z" fill="#7a5235"/><path d="M${x0 - 14} ${y + h} H${x1 + 14}" stroke="#8a6a44" stroke-width="7"/>`;
+  let crops = '';
+  // 맨 뒤: 토마토 지지대와 빨간 토마토
+  for (let i = 0; i < 9; i++) {
+    const x = 470 + i * 56;
+    crops += `<path d="M${x} 330 V250" stroke="#b08a5a" stroke-width="4"/><path d="M${x} 326 q-14 -18 -2 -34 q-12 -16 2 -34 q14 18 2 34 q14 16 -2 34" fill="#4f8a3c"/>`;
+    crops += `<circle cx="${x - 7}" cy="${300 - (i % 3) * 8}" r="7" fill="#e0412f"/><circle cx="${x + 8}" cy="${276 + (i % 2) * 10}" r="6" fill="#e85a3c"/>`;
+  }
+  // 가운데: 배추
+  for (let i = 0; i < 10; i++) { const x = 470 + i * 52, y = 350; crops += `<ellipse cx="${x}" cy="${y}" rx="20" ry="13" fill="#8fc45a"/><ellipse cx="${x - 8}" cy="${y - 4}" rx="11" ry="9" fill="#a8d672"/><ellipse cx="${x + 8}" cy="${y - 3}" rx="11" ry="9" fill="#9bce66"/><path d="M${x} ${y + 8} V${y - 10}" stroke="#eaf5d0" stroke-width="3"/>`; }
+  // 앞쪽: 쪽파와 상추
+  for (let i = 0; i < 22; i++) { const x = 458 + i * 25, y = 398; crops += `<path d="M${x} ${y} q-4 -22 -8 -30 M${x} ${y} q0 -26 2 -34 M${x} ${y} q4 -20 10 -28" stroke="#4f9a3a" stroke-width="3" fill="none" stroke-linecap="round"/>`; }
+  for (let i = 0; i < 9; i++) { const x = 480 + i * 58, y = 432; crops += `<path d="M${x} ${y} q-22 -6 -18 -22 q14 -2 18 12 q2 -22 14 -26 q8 16 -6 28 q18 -10 26 4 q-14 10 -34 4" fill="${i % 2 ? '#6fb34a' : '#86c25c'}"/>`; }
+  // 허수아비
+  const scare = `<path d="M930 382 V214" stroke="#8a6a44" stroke-width="7"/><path d="M886 262 H974" stroke="#8a6a44" stroke-width="6"/>
+    <path d="M904 258 H956 L962 322 H898 Z" fill="#c8553d"/><path d="M898 322 H962" stroke="#e8b04c" stroke-width="4"/>
+    <circle cx="930" cy="232" r="18" fill="#f0d9a4"/><circle cx="924" cy="230" r="2.5" fill="#3b2a1b"/><circle cx="936" cy="230" r="2.5" fill="#3b2a1b"/><path d="M923 240 q7 5 14 0" stroke="#3b2a1b" stroke-width="2" fill="none"/>
+    <ellipse cx="930" cy="216" rx="36" ry="8" fill="#e3c06a"/><path d="M912 216 Q914 192 930 192 Q946 192 948 216 Z" fill="#e3c06a"/><path d="M912 210 H948" stroke="#c8553d" stroke-width="4"/>
+    <path d="M886 262 l-10 10 M886 262 l-12 0 M974 262 l10 10 M974 262 l12 0" stroke="#e3c06a" stroke-width="3"/>`;
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="ydgrass" x2="0" y2="1"><stop offset="0" stop-color="#94bb5f"/><stop offset="1" stop-color="#6f9a45"/></linearGradient>
+      <radialGradient id="ydglow"><stop offset="0" stop-color="#ffe7a8" stop-opacity=".7"/><stop offset="1" stop-color="#ffe7a8" stop-opacity="0"/></radialGradient>
+    </defs>
+    <!-- 멀리 한라산 능선과 오름 (위쪽 하늘은 비워 둠) -->
+    <path d="M300 250 Q480 168 620 190 Q760 150 1000 214 V300 H300 Z" fill="#9db7c9" opacity=".85"/>
+    <path d="M300 268 Q420 226 540 250 Q640 222 760 246 Q880 228 1000 250 V310 H300 Z" fill="#7fa65a"/>
+    <!-- 잔디 마당 -->
+    <rect y="280" width="1000" height="440" fill="url(#ydgrass)"/>
+    ${wall}
+    <!-- 텃밭: 나무 두둑 3줄과 작물 -->
+    ${bed(470, 960, 318, 24)}${bed(458, 972, 356, 30)}${bed(446, 984, 404, 34)}
+    ${crops}
+    ${scare}
+    <!-- 앞쪽 흙길과 물뿌리개, 수확 바구니 -->
+    <path d="M372 470 Q620 452 1000 470 V520 Q640 500 372 520 Z" fill="#c9a878" opacity=".7"/>
+    <path d="M800 486 h34 l6 -24 h-46 Z" fill="#4a8fc4"/><path d="M834 470 l26 -16" stroke="#4a8fc4" stroke-width="5"/><path d="M804 462 q12 -16 24 0" stroke="#4a8fc4" stroke-width="4" fill="none"/>
+    <path d="M690 486 h60 l-6 -26 h-48 Z" fill="#c49a5c"/><circle cx="706" cy="456" r="9" fill="#e0412f"/><circle cx="724" cy="452" r="10" fill="#9bce66"/><circle cx="738" cy="458" r="8" fill="#e85a3c"/>
+    <!-- 오두막 바깥벽 (왼쪽): 처마, 통나무벽, 돌 굴뚝, 창문, 뒷문, 장작 -->
+    <path d="M0 40 H404 L372 84 H0 Z" fill="#5a3418"/><path d="M0 84 H372" stroke="#3b210e" stroke-width="6"/>
+    ${logs}
+    ${stones}<rect x="240" y="0" width="90" height="8" fill="#6f7175"/>
+    <rect x="34" y="140" width="130" height="104" rx="6" fill="#ffe7a8" stroke="#4e3018" stroke-width="10"/>
+    <ellipse cx="99" cy="192" rx="80" ry="64" fill="url(#ydglow)"/>
+    <path d="M99 140 V244 M34 192 H164" stroke="#4e3018" stroke-width="7"/><rect x="26" y="244" width="146" height="10" rx="2" fill="#6b3f1e"/>
+    <rect x="182" y="226" width="62" height="214" rx="5" fill="#5a3418" stroke="#3b210e" stroke-width="6"/>
+    <path d="M202 230 V436 M222 230 V436" stroke="#4a2a12" stroke-width="3"/><circle cx="232" cy="336" r="5" fill="#e3b04b"/>
+    <rect x="172" y="436" width="84" height="14" rx="5" fill="#8d8f93"/>
+    ${wood}
+    <rect x="0" y="436" width="372" height="16" fill="#6f7175"/>
+    <ellipse cx="320" cy="470" rx="26" ry="10" fill="#000" opacity=".12"/><path d="M296 470 q-4 -40 24 -44 q28 4 24 44 Z" fill="#7a4a2a"/><path d="M298 438 H342" stroke="#5a3418" stroke-width="4"/>
+  </svg>`;
+}
 // 바다 속: 위로 갈수록 밝은 물빛, 햇살, 모래 바닥, 현무암, 해초, 물고기, 소라·성게
 function artUndersea() {
   let weeds = '';
@@ -3657,7 +3878,7 @@ function renderStage() {
   scene.appendChild(sky);
   const orbit = document.createElement('div'); orbit.className = 'orbit'; orbit.appendChild(sun); scene.appendChild(orbit);   // 햇무리가 하늘 아래쪽에서 잘리지 않게 따로 둠
   if (s === 0) scene.insertAdjacentHTML('beforeend', artSkyline());   // 도시 풍경 (하늘 앞, 땅 뒤)
-  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, gwandeok: artGwandeok, cabin: artCabin, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
+  if (st.art) scene.insertAdjacentHTML('beforeend', { pasture: artPasture, country: artCountry, orchard: artOrchard, seogwipo: artSeogwipo, halla: artHalla, gwandeok: artGwandeok, cabin: artCabin, bedroom: artBedroom, loft: artLoft, yard: artYard, undersea: artUndersea, deep: artDeep, shop: artShop, warehouse: artWarehouse, tunnel: artTunnel }[st.art]() + ([JUNGMUN, NAMWON, SEOGWIPO].includes(s) ? artCityLights() : ''));
 
   if (isHalla(s)) paintPics(drawHalla(s === ORUM));
   if (s === SEOGWIPO) paintPics(drawFarHalla());
@@ -3749,6 +3970,22 @@ function renderStage() {
     hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(CABIN_IN.x, CABIN_IN.y, { action: exitCabin }); };
     scene.appendChild(hs);
   }
+  // 오두막의 방들: 계단·통로·뒷문을 누르면 그 앞까지 걸어가서 옮겨 감. 오른쪽으로 이어지는 곳은 나무 표지판으로 알려 줌
+  const roomSpot = (title, [l, t, w, h], at, action) => {
+    const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = title;
+    Object.assign(hs.style, { left: l + '%', top: t + '%', width: w + '%', height: h + '%' });
+    hs.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; setTarget(at.x, at.y, { action }); };
+    scene.appendChild(hs);
+  };
+  const roomSign = (text, x) => scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${x}%;top:66%"><b>${text}</b><i></i></div>`);
+  if (s === CABIN && cabinSide()) roomSign(cabinSide() === BEDROOM ? '침실 ➡' : '뒷마당 ➡', 93);
+  if (s === BEDROOM) {
+    roomSign('⬅ 거실', 7);
+    roomSpot('거실로 가기', [1, 8, 12, 52], { x: 6, y: 78 }, () => goRoom(CABIN, ROOM_IN_R));
+    roomSpot('2층으로 올라가기', [62, 2, 37, 60], BED_STAIRS, () => goStairs(1));
+  }
+  if (s === LOFT) roomSpot('침실로 내려가기', [71, 54, 29, 22], LOFT_STAIRS, () => goStairs(-1));
+  if (s === YARD) roomSpot('오두막으로 들어가기', [17.5, 30, 7.5, 32], YARD_DOOR, () => goRoom(CABIN, ROOM_IN_R));
 
   if (s === SHOP) {   // 상점: 주인이나 상품을 누르면 가격표가 열리고, 문을 누르면 나감
     const add = (cls, html, x, y) => {
@@ -3890,10 +4127,16 @@ function renderStage() {
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
   const ch = document.createElement('div'); ch.className = 'char'; ch.textContent = '🧒'; scene.appendChild(ch);
   const night = document.createElement('div'); night.className = 'night'; scene.appendChild(night);
+  let sw = null;   // 라산이네 오두막 문 옆 전등 스위치: 밤 어둠 위에 두어 불을 꺼도 찾을 수 있음
+  if (s === CABIN && S.cabinFrom === 2) {
+    sw = document.createElement('div'); sw.className = 'light-switch' + (S.lightOff ? ' off' : ''); sw.title = '전등 스위치'; sw.innerHTML = '<i></i>';
+    sw.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearSwitch()) toggleLight(); else setTarget(SWITCH_AT.x, SWITCH_AT.y, { action: toggleLight }); };
+    scene.appendChild(sw);
+  }
   if (cloudy) { const gloom = document.createElement('div'); gloom.className = 'gloom'; scene.appendChild(gloom); }
   const rain = document.createElement('div'); rain.className = 'rain'; rain.style.display = cloudy ? 'block' : 'none'; scene.appendChild(rain);
   const bubble = document.createElement('div'); bubble.className = 'bubble'; scene.appendChild(bubble);
-  els = { sky, sun, stars, target, shadow, ch, night, bubble, signals, rain };
+  els = { sky, sun, stars, target, shadow, ch, night, bubble, signals, rain, sw };
   updateSignals();
   positionChar();
   updateSky();
@@ -3937,9 +4180,22 @@ function paintSun(p, moon) {
   el.classList.toggle('moon', moon);
   el.style.setProperty('--low', low.toFixed(2));
   // 밤 어둠은 장면 맨 위에 덮이므로, 달이 높이 뜨면 그 둘레만 옅게 걷어 달빛이 번지게 함
-  const k = moon && el.style.display !== 'none' ? clamp((high - .5) * 5, 0, 1) : 0, x = (8 + 84 * p).toFixed(1), y = ((75 - high * 50) * .28).toFixed(1);
+  const k = moon && el.style.display !== 'none' && !inCabinRooms() ? clamp((high - .5) * 5, 0, 1) : 0, x = (8 + 84 * p).toFixed(1), y = ((75 - high * 50) * .28).toFixed(1);
   const mask = k ? `radial-gradient(circle at ${x}% ${y}%, rgba(0,0,0,${(1 - k * .95).toFixed(2)}) 18px, rgba(0,0,0,${(1 - k * .35).toFixed(2)}) 24px, #000 90px)` : '';
   if (els.night.dataset.mask !== mask) { els.night.dataset.mask = mask; els.night.style.webkitMaskImage = mask; els.night.style.maskImage = mask; }
+}
+// 라산이네 오두막 전등을 껐을 때의 어둠: 밤에는 아주 캄캄하게, 아침·저녁에는 조금 어둡게, 낮에는 그대로
+// (키우기가 아닌 난이도에는 아침이 없어서, 하늘이 노을빛이 되는 때부터 밤 전까지를 저녁으로 봄)
+const LIGHT_OFF_DARK = { '밤': 0.9, '저녁': 0.35, '아침': 0.35, '낮': 0 };
+function lightOffDark(p) { return LIGHT_OFF_DARK[rpg() ? dayPart().name : isNight() ? '밤' : p >= 0.55 ? '저녁' : '낮']; }
+function nearSwitch() { return S.stage === CABIN && S.cabinFrom === 2 && Math.abs(S.char.x - SWITCH_AT.x) <= 4 && Math.abs(S.char.y - SWITCH_AT.y) <= 12; }
+function toggleLight() {
+  if (!S.running || S.stage !== CABIN || S.cabinFrom !== 2) return;
+  S.lightOff = !S.lightOff;
+  if (els.sw) els.sw.classList.toggle('off', S.lightOff);
+  updateSky();
+  if (S.lightOff) showBubble('🌑 전등을 껐어요', '밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>');
+  else showBubble('💡 전등을 켰어요', '오두막이 다시 환해졌어요.');
 }
 function updateSky() {
   let p, col, moon = false, dark, starry = 0;
@@ -3956,7 +4212,7 @@ function updateSky() {
     col = mixColor(SKY, p);
     dark = p < 0.75 ? 0 : (p - 0.75) / 0.25 * 0.5;
   }
-  const cabin = S.stage === CABIN;   // 오두막 안: 창밖은 오두막이 있는 중산간의 하늘
+  const cabin = inCabinRooms();   // 오두막 안(라산이네의 침실·2층 포함): 창밖은 오두막이 있는 곳의 하늘
   if (raining(cabin ? S.cabinFrom : S.stage)) {   // 흐린 하늘: 시간대 색을 회색 구름빛으로 덮음
     const v = col.match(/\d+/g).map(Number), g = [128, 136, 146];
     col = `rgb(${v.map((c, k) => Math.round(c * 0.25 + g[k] * 0.75)).join(',')})`;
@@ -3967,7 +4223,9 @@ function updateSky() {
   scene.style.setProperty('--win-sky', col);
   scene.style.setProperty('--win-dark', dark.toFixed(3));
   paintSun(p, moon);
-  els.night.style.opacity = cabin ? 0 : dark.toFixed(3);
+  const off = S.lightOff && inRasanHouse();   // 라산이네 오두막 전등을 끄면 시간대에 따라 어두워짐
+  scene.classList.toggle('lights-off', off);
+  els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : dark.toFixed(3);
   if (els.stars) els.stars.style.opacity = cabin ? 0 : starry;
   const lights = scene.querySelector('.city-lights');   // 1·2스테이지: 저녁이 깊어질수록 창문과 가로등이 켜짐
   if (lights) lights.style.opacity = clamp(dark * 2, 0, 1).toFixed(2);
@@ -4046,8 +4304,8 @@ function speedMul() {
     else if (S.job === 'hydro') m = 0.25;                  // 물이 찬 강: 물환경조사원은 천천히 건넘 (수영선수는 그대로)
   }
   if (inSea(x, y) && !seaFree()) m = 0.25;       // 바다 수영 감속: 수영선수·잠수복은 없음
-  if (S.job === 'climber' && (isMid(S.stage) || isHalla(S.stage) || S.stage === CABIN)) m *= 1.5;   // 등산가
-  if (S.bought.boots && (isMid(S.stage) || isHalla(S.stage) || S.stage === CABIN)) m *= BOOTS_MUL;   // 등산화: 등산가와 겹침
+  if (S.job === 'climber' && (isMid(S.stage) || isHalla(S.stage) || inCabinRooms() || S.stage === YARD)) m *= 1.5;   // 등산가
+  if (S.bought.boots && (isMid(S.stage) || isHalla(S.stage) || inCabinRooms() || S.stage === YARD)) m *= BOOTS_MUL;   // 등산화: 등산가와 겹침
   if (S.bought.bike && S.stage === 0) m *= BIKE_MUL;   // 자전거: 우리 동네에서만
   if (S.bought.shoes) m *= SHOES_MUL;   // 신발: 모든 지역에서, 다른 효과와 겹침
   return m;
@@ -4166,6 +4424,9 @@ function pickUp() {
   if (near) collect(near.o);
   else if (S.stage === NAMWON && inNamCabinArea(S.char)) enterCabin(NAMWON);   // 남원읍 돌창고 앞: Z(ㅋ)로 남원읍 오두막 안으로
   else if (S.stage === NAMWON) pickNearTree();
+  else if (nearSwitch()) toggleLight();   // 라산이네 오두막 문 옆 스위치 앞: Z(ㅋ)로 전등 끄기·켜기
+  else if (nearStairs()) goStairs(S.stage === BEDROOM ? 1 : -1);   // 침실 계단 앞·2층 계단 구멍 앞: Z(ㅋ)로 오르내리기
+  else if (nearYardDoor()) goRoom(CABIN, ROOM_IN_R);   // 뒷마당 뒷문 앞: Z(ㅋ)로 오두막 안으로
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
@@ -4382,9 +4643,9 @@ function coinCount(s) { return s === DEEP ? 10 : s === WARE ? 3 : 2; }   // 물�
 function placeCoins(s) {
   if (s === GDJ) return [];   // 관덕정은 쉼터라 코인이 없음 (모든 난이도)
   if (s === WARE) return [40, 54, 68].map(x => ({ kind: 'coin', html: COIN_SVG, name: '코인', x, y: 80, found: false }));   // 물류창고: 바닥 팔레트 위에 진열된 코인 3개
-  const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
+  const W = scene.clientWidth, H = scene.clientHeight, indoor = inCabinRooms(s) || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
-    : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
+    : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : s === YARD ? { x0: 14, x1: 90, y0: 70, y1: 92 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위, 뒷마당: 텃밭 앞 잔디
   const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) && inCabinArea(p)) || (s === NAMWON && inNamCabinArea(p)) || ((isMid(s) || isHalla(s)) && !offWalls(s, p.y));   // 중산간 오두막 그림 위에는 코인 없음
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
@@ -4394,6 +4655,7 @@ function placeCoins(s) {
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
+  if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : SWITCH_AT);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
   const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? S.trees.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON ? FRUIT_TREES.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
     minOf(things.map(q => pxDist(p, q, W, H) - 38)),
@@ -4774,6 +5036,28 @@ function exitCabin() {
   changeStage(S.cabinFrom, null);
   S.char = { ...cabinDoor(S.cabinFrom) }; positionChar();   // 마구간(남원읍은 돌창고) 문 앞으로 나옴
 }
+// 오두막 안의 방끼리 걸어서 옮겨 감 (거실 ↔ 침실 ↔ 2층, 한씨네 오두막 ↔ 뒷마당). at: 새 방에서 서는 자리
+const ROOM_MSG = {
+  [BEDROOM]: ['🛏️ 오두막 침실', '라산이네 오두막 안쪽의 아늑한 침실이에요!<br>🪜 계단을 누르거나, 계단 앞에서 Z(ㅋ) 키를 누르면 2층으로 올라가요<br><small>왼쪽 끝으로 걸어가면 거실로 돌아가요</small>'],
+  [LOFT]: ['🪜 오두막 2층', '지붕 아래 다락방이에요. 둥근 창문으로 바깥 하늘이 보여요!<br><small>계단 구멍을 누르거나, 그 앞에서 Z(ㅋ) 키를 누르면 침실로 내려가요</small>'],
+  [YARD]: ['🥬 한씨네 오두막 뒷마당', '오두막 뒤에 텃밭이 있는 뒷마당이에요!<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>'],
+};
+function goRoom(ns, at) {
+  if (!S.running) return;
+  if (ns === YARD && !rpg()) return;
+  changeStage(ns, null);
+  S.char = { ...at }; positionChar();
+  if (ROOM_MSG[ns]) showBubble(...ROOM_MSG[ns]);
+}
+function goStairs(dir) {   // 1 = 침실에서 2층으로, -1 = 2층에서 침실로
+  if (dir > 0 && S.stage === BEDROOM) goRoom(LOFT, LOFT_STAIRS);
+  else if (dir < 0 && S.stage === LOFT) goRoom(BEDROOM, BED_STAIRS);
+}
+function nearStairs() {
+  const at = S.stage === BEDROOM ? BED_STAIRS : S.stage === LOFT ? LOFT_STAIRS : null;
+  return !!at && Math.abs(S.char.x - at.x) <= 10 && Math.abs(S.char.y - at.y) <= 12;
+}
+function nearYardDoor() { return S.stage === YARD && Math.abs(S.char.x - YARD_DOOR.x) <= 7 && Math.abs(S.char.y - YARD_DOOR.y) <= 10; }
 /* ---------------- 비밀 공간 3-3·5-3 물류창고 (키우기): 상점의 일부라 상점이 닫힐 때(밤·아침)는 못 들어가고, 밤이 되면 밖으로 나감 ---------------- */
 function enterWare(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간
   if (!rpg() || !S.running || S.stage !== SHOP || S.shopFrom !== from) return;   // 중산간 상점 안에서만
@@ -4959,7 +5243,10 @@ function settleWeather() {
 
 function navMove(dir) {
   if (!S.running || S.paused || S.inQuiz) return;
-  if (S.stage === CABIN) { exitCabin(); return; }   // 오두막에서는 어느 버튼이든 밖(중산간)으로
+  if (S.stage === CABIN) { if (dir > 0 && cabinSide()) goRoom(cabinSide(), ROOM_IN_L); else exitCabin(); return; }   // 오두막: 오른쪽 끝 = 침실(라산이네)·뒷마당(키우기의 한씨네), 그 밖은 밖으로
+  if (S.stage === BEDROOM) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else goStairs(1); return; }   // 침실: 왼쪽 끝 = 거실, 오른쪽 끝(계단) = 2층
+  if (S.stage === LOFT) { if (dir > 0) goStairs(-1); return; }   // 2층: 오른쪽 끝(계단 구멍) = 침실, 왼쪽 끝은 벽
+  if (S.stage === YARD) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else blockedBubble(...YARD_WALL_MSG); return; }   // 뒷마당: 왼쪽 끝 = 오두막, 오른쪽 끝은 투명한 벽
   if (S.stage === SHOP) { exitShop(); return; }     // 상점에서는 어느 버튼이든 밖(연동)으로
   if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else exitWare(); return; }   // 물류창고: 사다리 쪽 버튼 = 중산간 상점, 굴 쪽 버튼 = 제주물류터널
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
@@ -5351,6 +5638,9 @@ function memoryLoad() {
   closeModal('memoryModal');
   Object.keys(S).forEach(k => delete S[k]);   // 지난 판의 값이 섞이지 않게 비운 뒤 채움
   Object.assign(S, m.state, MEMORY_RESET, { running: true, paused: false });
+  // 새 지역(오두막 침실·2층·뒷마당)이 생기기 전에 저장한 기억도 이어서 할 수 있게 빈 자리를 채움
+  while (S.stages.length < STAGES.length) S.stages.push({ items: [] });
+  while (S.coinItems.length < STAGES.length) S.coinItems.push([]);
   held.clear(); muted.clear();
   $('#bagBtn').hidden = false;
   $('#dogamBtn').hidden = false;
@@ -5935,6 +6225,25 @@ const I18N_EN = [
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
   ['🏠 남원읍 오두막', '🏠 Namwon Cabin'],
+  ['한씨네 오두막 뒷마당', 'Han Family Cabin Backyard'],
+  ['오두막 침실', 'Cabin Bedroom'],
+  ['오두막 2층', 'Cabin Loft'],
+  ['침실 ➡', 'Bedroom ➡'],
+  ['뒷마당 ➡', 'Backyard ➡'],
+  ['⬅ 거실', '⬅ Living Room'],
+  ['거실로 가기', 'Go to the living room'],
+  ['2층으로 올라가기', 'Go upstairs'],
+  ['침실로 내려가기', 'Go down to the bedroom'],
+  ['오두막으로 들어가기', 'Go into the cabin'],
+  ['전등 스위치', 'Light switch'],
+  ['라산이네 오두막 안쪽의 아늑한 침실이에요!<br>🪜 계단을 누르거나, 계단 앞에서 Z(ㅋ) 키를 누르면 2층으로 올라가요<br><small>왼쪽 끝으로 걸어가면 거실로 돌아가요</small>', 'A cozy bedroom deep inside Rasan\'s cabin!<br>🪜 Tap the stairs, or press Z(ㅋ) in front of them, to go upstairs<br><small>Walk to the left edge to go back to the living room</small>'],
+  ['지붕 아래 다락방이에요. 둥근 창문으로 바깥 하늘이 보여요!<br><small>계단 구멍을 누르거나, 그 앞에서 Z(ㅋ) 키를 누르면 침실로 내려가요</small>', 'An attic under the roof. You can see the sky through the round window!<br><small>Tap the stairwell, or press Z(ㅋ) in front of it, to go down to the bedroom</small>'],
+  ['오두막 뒤에 텃밭이 있는 뒷마당이에요!<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>', 'A backyard with a vegetable garden behind the cabin!<br><small>The right edge is blocked. Go back into the cabin from the left edge or the back door</small>'],
+  ['뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.', 'The backyard ends here. Go back into the cabin from the left edge or the back door.'],
+  ['🌑 전등을 껐어요', '🌑 Lights off'],
+  ['💡 전등을 켰어요', '💡 Lights on'],
+  ['밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>', 'At night the whole cabin (bedroom and loft too) gets very dark, and a little dark in the morning and evening. Daytime stays the same.<br><small>Tap the switch by the door again, or press Z(ㅋ) in front of it, to turn the lights on</small>'],
+  ['오두막이 다시 환해졌어요.', 'The cabin is bright again.'],
   ['돌창고', 'Stone Storehouse'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
   ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it, to go back out</small>'],
