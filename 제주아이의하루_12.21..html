@@ -955,7 +955,7 @@ function skyTime() {
 function dayCount() { return Math.floor((S.clock + DAY_CYCLE - NIGHT_TO) / DAY_CYCLE) + 1; }   // 아침이 되면 다음 날
 function isNight() { return rpg() ? dayPart().name === '밤' : S.remaining <= nightAt(); }
 // 밤의 한라산 비바람은 눈보라, 키우기의 겨울에는 밤낮없이 제주시·서귀포 중산간과 한라산의 비가 눈 (그림·글자만 바뀌고 피해는 비바람과 같음)
-const SNOW_STAGES = [2, 3, ORUM, SEO];
+const SNOW_STAGES = [2, 3, ORUM, SEO, YARD];   // 뒷마당도 서귀포 중산간처럼 겨울비가 눈 (피해는 비바람과 같음)
 function snowAt(s) { return raining(s) && (isHalla(s) && isNight() || rpg() && season().id === 'winter' && SNOW_STAGES.includes(s)); }
 function snowing() { return snowAt(S.stage); }
 // 키우기의 봄·가을: 우리 동네, 제주시·서귀포 중산간의 나무 잎 색이 바뀜 (5단계: 어두운 색 → 밝은 색)
@@ -989,8 +989,11 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
 }
-function raining(s) { return s !== GDJ && S.rain.includes(s); }   // S.rain: 지금 비 오는 지역 목록 (키우기는 2곳, 나머지는 1곳). 관덕정은 날씨가 변하지 않아서 비가 오지 않음
-function rainHeals() { return S.job === 'umbrella' && !STAGES[S.stage].secret && raining(S.stage); }
+// 5-4 한씨네 오두막 뒷마당은 서귀포 중산간의 날씨를 그대로 따름 (비는 오지만 비밀 스테이지라 추위는 없음)
+function weatherOf(s) { return s === YARD ? SEO : s; }
+function noWeather(s = S.stage) { return STAGES[s].secret && s !== YARD; }   // 날씨(비바람)의 영향이 없는 비밀 스테이지
+function raining(s) { return s !== GDJ && S.rain.includes(weatherOf(s)); }   // S.rain: 지금 비 오는 지역 목록 (키우기는 2곳, 나머지는 1곳). 관덕정은 날씨가 변하지 않아서 비가 오지 않음
+function rainHeals() { return S.job === 'umbrella' && !noWeather() && raining(S.stage); }
 
 const COLD = [0, 0, 5, 10, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 10];   // 15: 붉은오름은 한라산과 같음   // 30초당 추위 감소량 (비밀 스테이지는 날씨 영향 없음)
 const RAIN = 5;               // 30초당 비바람 감소량
@@ -1275,7 +1278,7 @@ function jumpTick(dt) {
 /* ---------------- 지나갈 수 없는 장애물 (1스테이지 건물 · 3스테이지 나무) ---------------- */
 function obstacles() {
   if (S.stage === 2) { const r = treeR(); return S.trees.map(t => ({ x: t.x, y: t.y, r })); }
-  if (S.stage === NAMWON) { const r = treeR(); return FRUIT_TREES.map(t => ({ x: t.x, y: t.y, r })); }
+  if (S.stage === NAMWON || S.stage === YARD) { const r = treeR(); return stageTrees().map(({ t }) => ({ x: t.x, y: t.y, r })); }   // 남원읍 과수원·뒷마당 감귤나무
   if (S.stage === 0) { const r = bldR(); return S.buildings.map(b => ({ x: b.x, y: b.y, r })); }
   return [];
 }
@@ -1777,7 +1780,7 @@ function startGame(dongIdx) {
   S.trees = placeTrees().map((p, i) => ({ x: p.x, y: p.y, bee: bees.includes(i) }));
   S.buildings = placeBuildings();
   S.coinItems = STAGES.map((_, i) => placeCoins(i));
-  S.orchard = FRUIT_TREES.map(() => 0);   // 남원읍 감귤나무마다 감귤이 다시 열리는 시각(S.clock). 지나면 딸 수 있음
+  S.orchard = ALL_FRUIT.map(() => 0);   // 남원읍(과 뒷마당) 감귤나무마다 감귤이 다시 열리는 시각(S.clock). 지나면 딸 수 있음
   S.monsters = placeMonsters(2);   // 중산간 휴지조각 몬스터: 연습 1마리, 재미 2마리, 매운맛 4마리
   renderStage();
   updateHud();
@@ -2352,10 +2355,17 @@ const FRUIT_TREES = [
   { x: 32, y: 84, c: 'yellow' }, { x: 56, y: 84, c: 'red' }, { x: 80, y: 84, c: 'orange' },
 ];
 const FRUIT_COLOR = { red: ['#e23b3b', '#a31f24', '#ffb3b3'], orange: ['#ff9420', '#d96d08', '#ffd29a'], yellow: ['#ffdc3a', '#c79a06', '#fff6c2'] };
+// 5-4 한씨네 오두막 뒷마당의 주황색 감귤나무 1그루 (키우기). 따는 규칙은 남원읍과 같음. 다시 열리는 시각은 S.orchard의 남원읍 나무들 뒤 자리에 둠
+const YARD_TREES = [{ x: 50, y: 85, c: 'orange' }];
+const ALL_FRUIT = [...FRUIT_TREES, ...YARD_TREES];   // S.orchard의 번호 순서
+function stageTrees(s = S.stage) {   // 이 지역의 과일나무와 S.orchard 번호
+  const off = s === YARD ? FRUIT_TREES.length : 0;
+  return (s === NAMWON ? FRUIT_TREES : s === YARD ? YARD_TREES : []).map((t, k) => ({ t, i: off + k }));
+}
 // 가방의 감귤: 상점에 없으므로 사고팔 수 없고 점수에도 들어가지 않음
 const TANGERINE = { id: 'tangerine', food: true, max: 30, unit: '개', icon: '🍊', name: '감귤', heal: 10, desc: '먹으면 체력 10% 회복' };
-function fruitRipe(i) { return S.clock >= S.orchard[i]; }
-function showFruit() { scene.querySelectorAll('.item.fruit').forEach((el, i) => el.classList.toggle('bare', !fruitRipe(i))); }   // 딴 나무에는 열매가 안 보임
+function fruitRipe(i) { return S.clock >= (S.orchard[i] || 0); }   // 뒷마당 나무가 생기기 전의 여행 기억에는 자리가 없으므로 0으로 봄
+function showFruit() { scene.querySelectorAll('.item.fruit').forEach(el => el.classList.toggle('bare', !fruitRipe(+el.dataset.tree))); }   // 딴 나무에는 열매가 안 보임
 // 나무 옆의 설 수 있는 자리: 아이가 있는 쪽부터 찾음
 function besideTree(t) {
   const W = scene.clientWidth, H = scene.clientHeight, r = treeR() + 8;
@@ -2367,7 +2377,7 @@ function besideTree(t) {
 }
 function treeNear(t) { return pxDist(t, S.char, scene.clientWidth, scene.clientHeight) <= treeR() + 26; }
 function clickFruitTree(i) {
-  const t = FRUIT_TREES[i];
+  const t = ALL_FRUIT[i];
   if (t.c !== 'orange') { showBubble('아무것도 찾지 못했다', ''); return; }
   if (treeNear(t)) { pickTangerine(i); return; }
   const p = besideTree(t);
@@ -2389,7 +2399,7 @@ function pickTangerine(i) {
 // Z(ㅋ) 키: 가까운 주황색 나무에서 감귤을 땀 (열매가 있는 나무 먼저)
 function pickNearTree() {
   const W = scene.clientWidth, H = scene.clientHeight;
-  const near = FRUIT_TREES.map((t, i) => ({ t, i })).filter(o => o.t.c === 'orange' && treeNear(o.t))
+  const near = stageTrees().filter(o => o.t.c === 'orange' && treeNear(o.t))
     .sort((a, b) => fruitRipe(b.i) - fruitRipe(a.i) || pxDist(a.t, S.char, W, H) - pxDist(b.t, S.char, W, H))[0];
   if (near) pickTangerine(near.i);
 }
@@ -4128,9 +4138,9 @@ function renderStage() {
     });
   }
 
-  if (s === NAMWON) FRUIT_TREES.forEach((t, i) => {   // 과수원 나무 (지나갈 수 없음)
+  stageTrees(s).forEach(({ t, i }) => {   // 남원읍 과수원·뒷마당 감귤나무 (지나갈 수 없음)
     const el = document.createElement('div');
-    el.className = 'item tree fruit' + (fruitRipe(i) ? '' : ' bare');
+    el.className = 'item tree fruit' + (fruitRipe(i) ? '' : ' bare'); el.dataset.tree = i;
     el.innerHTML = leafyTree(i + 40, FRUIT_COLOR[t.c], 5.4);
     el.style.left = t.x + '%'; el.style.top = t.y + '%';
     el.onclick = e => { e.stopPropagation(); if (S.running && !S.paused && !S.inQuiz) clickFruitTree(i); };
@@ -4460,6 +4470,7 @@ function pickUp() {
   else if (nearSwitch()) toggleLight();   // 라산이네 오두막 통창 오른쪽 스위치 앞: Z(ㅋ)로 전등 끄기·켜기
   else if (nearStairs()) goStairs(S.stage === BEDROOM ? 1 : -1);   // 침실 계단 앞·2층 계단 구멍 앞: Z(ㅋ)로 오르내리기
   else if (nearYardDoor()) goRoom(CABIN, ROOM_IN_R);   // 뒷마당 뒷문 앞: Z(ㅋ)로 오두막 안으로
+  else if (S.stage === YARD) pickNearTree();   // 뒷마당 감귤나무 옆: Z(ㅋ)로 감귤 따기
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
@@ -4689,7 +4700,7 @@ function placeCoins(s) {
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
   if (inCabinRooms(s) || s === YARD) things.push(ROOM_IN_L, ROOM_IN_R, s === BEDROOM ? BED_STAIRS : s === LOFT ? LOFT_STAIRS : s === YARD ? YARD_DOOR : SWITCH_AT);   // 방을 옮겨 서는 자리·계단·뒷문·스위치 앞
-  const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? S.trees.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON ? FRUIT_TREES.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
+  const solid = s === SEOGWIPO ? [{ ...CITY_DOOR, r: 50 }] : s === 0 ? S.buildings.map(b => ({ ...b, r: bldR() })) : s === 2 ? S.trees.map(t => ({ x: t.x, y: t.y, r: treeR() })) : s === NAMWON || s === YARD ? stageTrees(s).map(({ t }) => ({ x: t.x, y: t.y, r: treeR() })) : s === SEO ? TANGERINES.map(([x, y]) => ({ x, y: y - 8, r: 14 })) : s === SEA2 ? [{ ...HAENYEO, r: 45 }] : [];
   return placeSpots(coinCount(s), () => box, (p, out) => blocked(p) || nearSign(s, p, 14) ? -1e6 : Math.min(
     minOf(things.map(q => pxDist(p, q, W, H) - 38)),
     minOf(solid.map(q => pxDist(p, q, W, H) - (q.r + 20))),
@@ -5095,7 +5106,7 @@ function exitCabin() {
 const ROOM_MSG = {
   [BEDROOM]: ['🛏️ 오두막 침실', '라산이네 오두막 안쪽의 아늑한 침실이에요!<br>🪜 계단을 누르거나, 계단 앞에서 Z(ㅋ) 키를 누르면 2층으로 올라가요<br><small>왼쪽 끝으로 걸어가면 거실로 돌아가요</small>'],
   [LOFT]: ['🪜 오두막 2층', '지붕 아래 다락방이에요. 둥근 창문으로 바깥 하늘이 보여요!<br><small>계단 구멍을 누르거나, 그 앞에서 Z(ㅋ) 키를 누르면 침실로 내려가요</small>'],
-  [YARD]: ['🥬 한씨네 오두막 뒷마당', '오두막 뒤에 텃밭이 있는 뒷마당이에요!<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>'],
+  [YARD]: ['🥬 한씨네 오두막 뒷마당', '오두막 뒤에 텃밭이 있는 뒷마당이에요!<br>🍊 감귤나무를 누르거나, 나무 옆에서 Z(ㅋ) 키를 누르면 감귤을 따요<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>'],
 };
 function goRoom(ns, at) {
   if (!S.running) return;
@@ -5151,7 +5162,7 @@ function wareDark() {   // 30초마다: 어둠 때문에 5% 또는 10% 감소. �
   const d = WARE_DARK[Math.floor(Math.random() * WARE_DARK.length)];
   damage(d, `🌑 어둠 -${d}%`);
 }
-function rainHurts() { return !STAGES[S.stage].secret && raining(S.stage) && !S.raincoat && !isNative() && S.job !== 'umbrella'; }
+function rainHurts() { return !noWeather() && raining(S.stage) && !S.raincoat && !isNative() && S.job !== 'umbrella'; }
 function rainSafe() { return S.raincoat ? '비옷 덕분에' : '제주 토박이라'; }   // 비를 맞아도 괜찮은 까닭
 
 /* ---------------- 비밀 스테이지 2-1 해녀와의 대화 ---------------- */
@@ -5206,7 +5217,7 @@ function rainNames(list) { return list.map(s => `${STAGES[s].icon} ${stageName(s
 // 곧 비가 올 지역에 있으면 10초 전에 경고. 한라산(4스테이지)은 정상 날씨가 변덕스러워 예보하지 않음
 function rainWarning() {
   if (S.warned || S.rainT < RAIN_EVERY - RAIN_WARN) return;
-  if (!S.nextRain.includes(S.stage) || isHalla(S.stage)) return;
+  if (!S.nextRain.includes(weatherOf(S.stage)) || isHalla(S.stage)) return;
   S.warned = true;
   showBubble('☁️ 저기 먹구름 좀 봐요!', '곧 비바람이 몰려올 것 같아요.');
 }
@@ -5234,7 +5245,7 @@ function toggleClearSky() {
   S.clearSky = !S.clearSky;
   if (S.clearSky) { S.rainSaved = S.rain; S.rain = []; S.danger = null; }
   else S.rain = S.rainSaved;
-  if (S.rainSaved.includes(S.stage)) {   // 지금 있는 곳의 날씨가 바뀜
+  if (S.rainSaved.includes(weatherOf(S.stage))) {   // 지금 있는 곳의 날씨가 바뀜
     renderStage();
     if (!settleWeather()) return;
     updateHud();
@@ -5247,7 +5258,7 @@ function rotateRain() {
   const next = S.nextRain;   // 그친 곳 말고 미리 정해 둔 다른 곳에 바로
   S.rain = next;
   S.nextRain = pickNextRain(next); S.warned = false;
-  if (!old.includes(S.stage) && !next.includes(S.stage)) {   // 지금 있는 곳과 상관없으면 알림만
+  if (!old.includes(weatherOf(S.stage)) && !next.includes(weatherOf(S.stage))) {   // 지금 있는 곳과 상관없으면 알림만
     showBubble(`🌧️ 이제 ${rainNames(next)}에 비바람이 불어요`,
       `${rainNames(old)}은(는) 비가 그쳤어요`);
     return;
@@ -5258,7 +5269,7 @@ function rotateRain() {
   if (S.danger) {
     showBubble(S.danger.kind === 'flood' ? '🌊 강물이 불어나요!' : '🌊 파도가 거세져요!',
       `${job().icon} ${job().name}의 능력으로 잠깐 버틸 수 있어요. <b style="display:inline;color:#e04848">${S.danger.left}초 안에</b> 빠져나오세요!`);
-  } else if (next.includes(S.stage)) {
+  } else if (next.includes(weatherOf(S.stage))) {
     const parts = [rainHurts() ? `30초마다 체력 -${rainDmg()}%` : rainHeals() ? `☂️ 비가 와서 기분 좋아요! 30초마다 체력 +${rainHeal()}%` : `${rainSafe()} 괜찮아요`];
     if (riverCfg()) parts.push(S.job === 'hydro' ? '🌊 건천에 물이 흘러요. 천천히 건널 수 있지만 10초 안에 나와야 해요' : '🌊 건천에 물이 흘러요. 다리로만 건널 수 있어요');
     if (isCoast(S.stage)) parts.push('🌊 파도가 높아서 바다에 들어갈 수 없어요');
@@ -5398,7 +5409,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
   if (c) parts.push(`❄️ 추워요! 30초마다 체력 -${c}%` + (S.job === 'umbrella' ? ' (우산 제작자는 추위 2배)' : ''));
   if (rainHurts()) parts.push(`${snowing() ? '🌨️ 눈보라가 몰아쳐요' : '🌧️ 비바람이 불어요'}! 30초마다 체력 -${rainDmg()}%`);
   else if (rainHeals()) parts.push(`☂️ 비가 와서 기분 좋아요! 30초마다 체력 +${rainHeal()}%`);
-  else if (raining(S.stage) && !STAGES[S.stage].secret) parts.push(`☔ 비바람이 불지만 ${rainSafe()} 괜찮아요`);
+  else if (raining(S.stage) && !noWeather()) parts.push(`☔ 비바람이 불지만 ${rainSafe()} 괜찮아요`);
   if (flooded()) parts.push(S.job === 'hydro' ? '🌊 건천에 물이 흘러요. 천천히 건널 수 있지만 10초 안에 나와야 해요' : '🌊 건천에 물이 흘러요. 다리로만 건널 수 있어요');
   if (walls().length) parts.push(`${wallIcon()} ${wallName()}은 계단 등산로로 오르내리거나 앞에서 Alt 키로 뛰어넘어요`);
   if (isCoast(S.stage) && S.bought.bike) parts.push('🚲 자전거로 도로를 달릴 수 있어요. 횡단보도는 빨간불일 때만! (초록불에 들어가면 신호 위반으로 패배) 바다에는 못 들어가요');
@@ -5411,7 +5422,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
 
 function weatherTick() {
   if (S.stage === WARE || S.stage === TUNNEL) { wareDark(); return; }   // 물류창고·제주물류터널: 비바람·추위 대신 어둠
-  if (STAGES[S.stage].secret) return;   // 오두막·바다 속: 비바람·추위 체력 감소 없음 (바다 속은 숨 참기 감소만)
+  if (noWeather()) return;   // 오두막·바다 속: 비바람·추위 체력 감소 없음 (바다 속은 숨 참기 감소만). 뒷마당은 비바람만 있음 (추위는 coldDmg에서 0)
   let d = 0; const parts = [];
   const c = coldDmg();
   if (c) { d += c; parts.push(`❄️ -${c}%`); }
@@ -6307,7 +6318,7 @@ const I18N_EN = [
   ['전등 스위치', 'Light switch'],
   ['라산이네 오두막 안쪽의 아늑한 침실이에요!<br>🪜 계단을 누르거나, 계단 앞에서 Z(ㅋ) 키를 누르면 2층으로 올라가요<br><small>왼쪽 끝으로 걸어가면 거실로 돌아가요</small>', 'A cozy bedroom deep inside Rasan\'s cabin!<br>🪜 Tap the stairs, or press Z(ㅋ) in front of them, to go upstairs<br><small>Walk to the left edge to go back to the living room</small>'],
   ['지붕 아래 다락방이에요. 둥근 창문으로 바깥 하늘이 보여요!<br><small>계단 구멍을 누르거나, 그 앞에서 Z(ㅋ) 키를 누르면 침실로 내려가요</small>', 'An attic under the roof. You can see the sky through the round window!<br><small>Tap the stairwell, or press Z(ㅋ) in front of it, to go down to the bedroom</small>'],
-  ['오두막 뒤에 텃밭이 있는 뒷마당이에요!<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>', 'A backyard with a vegetable garden behind the cabin!<br><small>The right edge is blocked. Go back into the cabin from the left edge or the back door</small>'],
+  ['오두막 뒤에 텃밭이 있는 뒷마당이에요!<br>🍊 감귤나무를 누르거나, 나무 옆에서 Z(ㅋ) 키를 누르면 감귤을 따요<br><small>오른쪽 끝은 막혀 있어요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요</small>', 'A backyard with a vegetable garden behind the cabin!<br>🍊 Tap the tangerine tree, or press Z(ㅋ) next to it, to pick a tangerine<br><small>The right edge is blocked. Go back into the cabin from the left edge or the back door</small>'],
   ['뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.', 'The backyard ends here. Go back into the cabin from the left edge or the back door.'],
   ['🌑 전등을 껐어요', '🌑 Lights off'],
   ['💡 전등을 켰어요', '💡 Lights on'],
