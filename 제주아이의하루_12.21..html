@@ -180,7 +180,7 @@
   .monster.hit .mon-body { animation:monHit .25s; }
   @keyframes monHit { 30% { transform:translateX(-6px) scale(.88); } 70% { transform:translateX(6px); } }
   .monster.dead { opacity:0; }
-  /* 키우기 심해 협곡의 해파리: 배경에 그려진 해파리와 헷갈리지 않게 크고 빛나게, 체력 막대는 보라색(줄지 않음) */
+  /* 키우기·재미·매운맛 심해 협곡의 해파리: 배경에 그려진 해파리와 헷갈리지 않게 크고 빛나게, 체력 막대는 보라색(줄지 않음) */
   .monster.jelly { width:clamp(42px,5.6vw,54px); }
   .monster.jelly .mon-body { filter:drop-shadow(0 0 5px #ff6bd6) drop-shadow(0 0 2px #fff); animation:jellyBob 1.6s ease-in-out infinite alternate; }
   .monster.jelly .mon-hp i { background:#a56cff; }
@@ -1466,7 +1466,7 @@ function attackMonster() {
 }
 
 
-/* ---------------- 심해 협곡 해파리 (키우기): 처치할 수 없음. 협곡 안에서만 느리게 쫓아오고, 닿았을 때만 아픔 ---------------- */
+/* ---------------- 심해 협곡 해파리 (키우기·재미·매운맛): 처치할 수 없음. 협곡 안에서만 느리게 쫓아오고, 닿았을 때만 아픔 ---------------- */
 const JELLY_SPEED = SPEED * 0.5;    // 아이 기본 속도의 50%
 const JELLY_DMG = 20;               // 닿았을 때 줄어드는 체력(%)
 const JELLY_TOUCH = 34;             // 닿았다고 보는 거리(px)
@@ -1479,7 +1479,8 @@ const JELLY_SVG = `<svg viewBox="0 0 48 56"><g fill="none" stroke="#c77dff" stro
   <path d="M10 15 Q14 7 22 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
   <circle cx="18" cy="18" r="2.4" fill="#3b1a52"/><circle cx="30" cy="18" r="2.4" fill="#3b1a52"/>
   <path d="M20 23 Q24 21 28 23" fill="none" stroke="#3b1a52" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-function jellyOn() { return rpg() && S.stage === DEEP; }
+function jellyMode() { return rpg() || S.diff === 'fun' || S.diff === 'hot'; }   // 해파리가 있는 난이도: 키우기·재미·매운맛 (연습에는 없음)
+function jellyOn() { return jellyMode() && S.stage === DEEP; }
 function renderJelly() {   // 판마다 처음 협곡에 들어올 때 1마리 생기고, 비밀 바다로 나갔다 와도 있던 자리에 그대로 있음
   if (!jellyOn()) return;
   if (!S.jelly) S.jelly = { x: Math.random() < .5 ? 24 : 76, y: 86 };
@@ -1633,7 +1634,7 @@ function startGame(dongIdx) {
     coinCheats: 0,                 // P키: 누른 횟수 (한 번에 코인 +100, 점수 -1,000)
     revives: 0,                    // 모래시계로 부활한 횟수
     monKills: {},                  // 키우기 몬스터 도감: 종류마다 처치한 횟수
-    jelly: null,                   // 키우기 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
+    jelly: null,                   // 키우기·재미·매운맛 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
@@ -3782,7 +3783,7 @@ function renderStage() {
   });
 
   if (isMonStage(s)) renderMonsters();
-  renderJelly();   // 키우기 심해 협곡: 해파리
+  renderJelly();   // 키우기·재미·매운맛 심해 협곡: 해파리
 
   const target = document.createElement('div'); target.className = 'target-dot'; scene.appendChild(target);
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
@@ -4744,7 +4745,7 @@ function goDeep() {
     return;
   }
   changeStage(DEEP, null);
-  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' + (rpg() ? '<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요' : '') +
+  showBubble('🌑 심해 협곡', '빛이 거의 닿지 않는 깊은 바다예요.' + (jellyMode() ? '<br>⚡ 해파리가 느리게 쫓아와요! 닿으면 체력 -20%, 공격해도 꿈쩍하지 않아요' : '') +
     `<br><small>${S.job === 'swimmer' ? '🏊 수영선수라 괜찮아요' : seaFree() ? '🤿 잠수복 덕분에 괜찮아요' : `💢 수압이 높아 숨이 더 차요! ${DEEP_EVERY}초마다 체력 -${DIVE_DMG}%`} · 맨 위로 올라가면 해녀 할망에게 돌아가요</small>`);
 }
 function exitDeep() {
