@@ -345,6 +345,9 @@
   .nav button { white-space:nowrap; }
   .nav-mid { display:flex; flex-direction:column; align-items:center; gap:6px; }
   #attackBtn { font-weight:800; padding:10px 22px; }   /* 중산간에서만 보임 */
+  .nav { position:relative; }
+  #fastBtn { position:absolute; right:0; top:50%; transform:translateY(-50%); font-weight:800; }   /* 키우기: 아래 오른쪽 2배속 */
+  #fastBtn.on { background:#e8590c; box-shadow:0 0 0 3px rgba(232,89,12,.3); }
   @media (max-width:640px) {
     .nav { gap:6px; }
     .nav button { font-size:13px; padding:8px 10px; }
@@ -422,8 +425,8 @@
 
   .hotspot { position:absolute; z-index:2; cursor:pointer; border-radius:8px; }   /* 그림 속 누를 수 있는 곳 (집·문) */
   .hotspot.door:hover { background:rgba(255,240,200,.18); outline:2px dashed rgba(255,240,200,.7); }
-  /* 라산이네 오두막 문 옆 전등 스위치 (벽등 아래). 꺼져 있으면 어둠 속에서도 보이도록 작은 초록 불이 켜짐 */
-  .light-switch { position:absolute; left:17.3%; top:45.6%; width:2.1%; height:6%; min-width:12px; z-index:7; cursor:pointer; background:#f6f3ec; border:1px solid #b9ae9c; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  /* 라산이네 오두막 전등 스위치 (통창 오른쪽). 꺼져 있으면 어둠 속에서도 보이도록 작은 초록 불이 켜짐 */
+  .light-switch { position:absolute; left:54.6%; top:45.6%; width:2.1%; height:6%; min-width:12px; z-index:7; cursor:pointer; background:#f6f3ec; border:1px solid #b9ae9c; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.3); }
   .light-switch i { position:absolute; left:28%; right:28%; top:14%; height:38%; border-radius:2px; background:#e4ded2; border:1px solid #a99f8e; transition:top .12s; }
   .light-switch.off { filter:brightness(.6); }
   .light-switch.off i { top:48%; }
@@ -479,7 +482,7 @@
         <button class="choice btn-teal" data-diff="rpg">🌱 키우기(RPG)<small style="color:#fff">시간 제한 없음<br>낮과 밤을 여행하며 모으고 키워요</small></button>
       </div>
       <button class="memory-btn btn-teal" id="continueBtn">💾 이어서 하기</button>
-      <div class="memory-note" id="memoryNote">💾 <b>여행 기억</b>(🌱 키우기 전용): 자동 저장은 없고, 게임 화면 왼쪽 위 <b>저장하기</b>를 누를 때만 하나뿐인 여행 기억에 덮어써요. <b>성판악·붉은오름·심해 협곡</b>에서는 저장할 수 없어요. 브라우저에 잠시 보관하는 기억이라 새로고침해도 남지만, 이 컴퓨터의 파일이나 서버에는 저장하지 않아요. 탭 닫기 또는 캐시를 지우거나 컴퓨터를 다시 켜면 완전히 사라지고, 언제든 직접 삭제할 수 있어요.</div>
+      <div class="memory-note" id="memoryNote">💾 <b>여행 기억</b>(🌱 키우기 전용): 자동 저장은 없고, 게임 화면 왼쪽 위 <b>저장하기</b>를 누를 때만 하나뿐인 여행 기억에 덮어써요. <b>성판악·붉은오름·심해 협곡</b>에서나 <b>⏩ 2배속</b>인 동안에는 저장할 수 없어요. 브라우저에 잠시 보관하는 기억이라 새로고침해도 남지만, 이 컴퓨터의 파일이나 서버에는 저장하지 않아요. 탭 닫기 또는 캐시를 지우거나 컴퓨터를 다시 켜면 완전히 사라지고, 언제든 직접 삭제할 수 있어요.</div>
       <div class="scores" id="scores"></div>
       <button class="howto-btn" id="howtoBtn" aria-expanded="false" aria-controls="howto">📖 게임 방법</button>
       <div class="howto" id="howto" hidden>
@@ -579,6 +582,7 @@
         <div class="stage-name" id="stageName"></div>
         <button class="btn-primary" id="attackBtn" hidden>🧻 공격 (X)</button>
       </div>
+      <button class="btn-teal" id="fastBtn" hidden title="게임 안의 시간을 2배로 빨리 감기">⏩ 2배속</button><!-- 키우기: 2배속 빨리 감기 (아래 오른쪽) -->
     </div>
   </section>
 </div>
@@ -659,6 +663,16 @@
     <div class="modal-actions"><button id="clockClose">닫기(Esc)</button><span class="key-note">T(ㅅ) 키를 다시 누르면 닫혀요</span></div>
   </div>
 </div>
+<!-- 키우기: 2배속을 켜기 전에 주의 (끌 때는 묻지 않음) -->
+<div class="modal-bg" id="fastModal">
+  <div class="modal">
+    <div class="big-icon">⏩</div>
+    <h2>2배속으로 빨리 감을까요?</h2>
+    <div class="stats" id="fastNote">⚠️ 게임 안의 시간이 2배로 빨리 흘러요.<br>🌗 밤낮이 2배 빨리 바뀌고, 🌸 계절도 2배 빨리 지나가요.<br>☁️ 구름 · 👾 몬스터(움직임·공격) · 🧒 캐릭터도 2배 빨라져요.<br>💔 비바람·추위·어둠처럼 체력이 줄어드는 일도 2배 자주 일어나요.<br>💾 2배속인 동안에는 저장할 수 없어요.<br><small>2배속 버튼을 다시 누르면 바로 원래 속도로 돌아와요</small></div>
+    <div class="modal-actions"><button class="btn-primary" id="fastYes">2배속 켜기</button><button id="fastNo">아니오(Esc)</button></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="eatModal">
   <div class="modal">
     <div class="big-icon" id="eatIcon"></div>
@@ -843,7 +857,7 @@ const BEDROOM = 17, LOFT = 18, YARD = 19;
 const ROOM_IN_L = { x: 9, y: 80 }, ROOM_IN_R = { x: 91, y: 80 };   // 옆 방에서 걸어 들어올 때 서는 자리 (왼쪽에서 오면 왼쪽, 오른쪽에서 오면 오른쪽)
 const BED_STAIRS = { x: 72, y: 72 }, LOFT_STAIRS = { x: 84, y: 78 };   // 침실 계단 아래, 2층 계단 구멍 앞
 const YARD_DOOR = { x: 21.3, y: 67 };   // 뒷마당에서 오두막으로 들어가는 뒷문 앞
-const SWITCH_AT = { x: 19.5, y: 70 };   // 라산이네 오두막 문 옆 전등 스위치 앞
+const SWITCH_AT = { x: 55.6, y: 70 };   // 라산이네 오두막 통창 오른쪽 전등 스위치 앞
 const YARD_WALL_MSG = ['🚧 더 갈 수 없어요', '뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.'];
 function inCabinRooms(s = S.stage) { return s === CABIN || s === BEDROOM || s === LOFT; }   // 오두막 안 (밤에도 어둡지 않음. 단, 라산이네는 전등을 끄면 어두워짐)
 function inRasanHouse(s = S.stage) { return s === CABIN && S.cabinFrom === 2 || s === BEDROOM || s === LOFT; }   // 라산이네 오두막 전체 (스위치 하나로 전등이 켜지고 꺼짐)
@@ -1697,7 +1711,7 @@ function startGame(dongIdx) {
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
-    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, lightOff: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
+    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, shopFrom: 0, cabinFrom: 2, lightOff: false, fast: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
@@ -3399,7 +3413,7 @@ function artModernCabin() {
     <path d="M320 70 V370 M425 70 V370 M215 250 H530" stroke="#24262a" stroke-width="6"/>
     <rect x="205" y="370" width="335" height="10" rx="2" fill="#d4c6b0"/>
     ${pendant(470)}${pendant(690)}
-    <!-- 출입문 (왼쪽): 매끈한 짙은 회색 문과 긴 손잡이, 옆 벽등. 벽등 아래 전등 스위치는 장면 위의 버튼(.light-switch)으로 따로 그림 -->
+    <!-- 출입문 (왼쪽): 매끈한 짙은 회색 문과 긴 손잡이, 옆 벽등. 통창 오른쪽의 전등 스위치는 장면 위의 버튼(.light-switch)으로 따로 그림 -->
     <rect x="34" y="222" width="127" height="236" rx="3" fill="#c9bba5"/>
     <rect x="44" y="232" width="107" height="222" rx="2" fill="#3c4046"/>
     <rect x="52" y="240" width="91" height="206" rx="2" fill="none" stroke="#4b5057" stroke-width="2"/>
@@ -4127,7 +4141,7 @@ function renderStage() {
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
   const ch = document.createElement('div'); ch.className = 'char'; ch.textContent = '🧒'; scene.appendChild(ch);
   const night = document.createElement('div'); night.className = 'night'; scene.appendChild(night);
-  let sw = null;   // 라산이네 오두막 문 옆 전등 스위치: 밤 어둠 위에 두어 불을 꺼도 찾을 수 있음
+  let sw = null;   // 라산이네 오두막 통창 오른쪽 전등 스위치: 밤 어둠 위에 두어 불을 꺼도 찾을 수 있음
   if (s === CABIN && S.cabinFrom === 2) {
     sw = document.createElement('div'); sw.className = 'light-switch' + (S.lightOff ? ' off' : ''); sw.title = '전등 스위치'; sw.innerHTML = '<i></i>';
     sw.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearSwitch()) toggleLight(); else setTarget(SWITCH_AT.x, SWITCH_AT.y, { action: toggleLight }); };
@@ -4137,6 +4151,7 @@ function renderStage() {
   const rain = document.createElement('div'); rain.className = 'rain'; rain.style.display = cloudy ? 'block' : 'none'; scene.appendChild(rain);
   const bubble = document.createElement('div'); bubble.className = 'bubble'; scene.appendChild(bubble);
   els = { sky, sun, stars, target, shadow, ch, night, bubble, signals, rain, sw };
+  syncCloudSpeed();   // 키우기 2배속이면 새로 그린 구름도 2배로
   updateSignals();
   positionChar();
   updateSky();
@@ -4186,7 +4201,7 @@ function paintSun(p, moon) {
 }
 // 라산이네 오두막 전등을 껐을 때의 어둠: 밤에는 아주 캄캄하게, 아침·저녁에는 조금 어둡게, 낮에는 그대로
 // (키우기가 아닌 난이도에는 아침이 없어서, 하늘이 노을빛이 되는 때부터 밤 전까지를 저녁으로 봄)
-const LIGHT_OFF_DARK = { '밤': 0.9, '저녁': 0.35, '아침': 0.35, '낮': 0 };
+const LIGHT_OFF_DARK = { '밤': 0.8, '저녁': 0.35, '아침': 0.35, '낮': 0 };
 function lightOffDark(p) { return LIGHT_OFF_DARK[rpg() ? dayPart().name : isNight() ? '밤' : p >= 0.55 ? '저녁' : '낮']; }
 function nearSwitch() { return S.stage === CABIN && S.cabinFrom === 2 && Math.abs(S.char.x - SWITCH_AT.x) <= 4 && Math.abs(S.char.y - SWITCH_AT.y) <= 12; }
 function toggleLight() {
@@ -4194,7 +4209,7 @@ function toggleLight() {
   S.lightOff = !S.lightOff;
   if (els.sw) els.sw.classList.toggle('off', S.lightOff);
   updateSky();
-  if (S.lightOff) showBubble('🌑 전등을 껐어요', '밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>');
+  if (S.lightOff) showBubble('🌑 전등을 껐어요', '밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>창문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>');
   else showBubble('💡 전등을 켰어요', '오두막이 다시 환해졌어요.');
 }
 function updateSky() {
@@ -4328,6 +4343,7 @@ document.addEventListener('keydown', e => {
     if (open('quitModal')) $('#keepBtn').click();
     else if (open('clockModal')) $('#clockClose').click();
     else if (open('eatModal')) $('#eatNo').click();
+    else if (open('fastModal')) $('#fastNo').click();
     else if (open('dogamModal')) $('#dogamClose').click();
     else if (open('bagModal')) $('#bagClose').click();
     else if (open('mapModal')) $('#mapClose').click();
@@ -4424,7 +4440,7 @@ function pickUp() {
   if (near) collect(near.o);
   else if (S.stage === NAMWON && inNamCabinArea(S.char)) enterCabin(NAMWON);   // 남원읍 돌창고 앞: Z(ㅋ)로 남원읍 오두막 안으로
   else if (S.stage === NAMWON) pickNearTree();
-  else if (nearSwitch()) toggleLight();   // 라산이네 오두막 문 옆 스위치 앞: Z(ㅋ)로 전등 끄기·켜기
+  else if (nearSwitch()) toggleLight();   // 라산이네 오두막 통창 오른쪽 스위치 앞: Z(ㅋ)로 전등 끄기·켜기
   else if (nearStairs()) goStairs(S.stage === BEDROOM ? 1 : -1);   // 침실 계단 앞·2층 계단 구멍 앞: Z(ㅋ)로 오르내리기
   else if (nearYardDoor()) goRoom(CABIN, ROOM_IN_R);   // 뒷마당 뒷문 앞: Z(ㅋ)로 오두막 안으로
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
@@ -5023,6 +5039,25 @@ $('#dogamBtn').onclick = openDogam;
 $('#dogamClose').onclick = closeDogam;
 $('#eatYes').onclick = eat;
 $('#eatNo').onclick = () => { eating = null; closeModal('eatModal'); };
+/* ---------------- 키우기 2배속 빨리 감기: 게임 안의 시간(밤낮·계절·구름·몬스터·캐릭터)이 2배로 흐름. 켤 때만 주의 창, 끌 때는 바로. 2배속 중에는 저장 불가 ---------------- */
+function timeScale() { return rpg() && S.fast ? 2 : 1; }
+function syncCloudSpeed() {   // 구름은 CSS 애니메이션이라 재생 속도를 따로 맞춤
+  const r = timeScale();
+  scene.querySelectorAll('.cloud, .drift').forEach(el => el.getAnimations().forEach(a => { if (a.playbackRate !== r) a.playbackRate = r; }));
+}
+function setFast(on) {
+  S.fast = on;
+  syncCloudSpeed();
+  updateHud();
+}
+$('#fastBtn').onclick = () => {
+  if (!rpg() || !canPlay()) return;
+  if (S.fast) { setFast(false); return; }   // 끌 때는 주의 문구 없이 바로 원래 속도로
+  S.paused = true; held.clear();
+  openModal('fastModal');
+};
+$('#fastYes').onclick = () => { closeModal('fastModal'); S.paused = false; setFast(true); };
+$('#fastNo').onclick = () => { closeModal('fastModal'); S.paused = false; };
 
 /* ---------------- 비밀 스테이지 3-1 라산이네 오두막 ---------------- */
 function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 중산간, NAMWON = 남원읍 돌창고 (비옷은 라산이네 오두막에만)
@@ -5506,7 +5541,10 @@ function updateHud() {
   $('#attackBtn').disabled = !monsterInReach() && !jellyInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
   $('#saveBtn').hidden = !rpg();                                           // 저장하기는 키우기에서만
   $('#saveBtn').disabled = !canPlay();
-  $('#saveBtn').classList.toggle('nosave', !canSaveHere());           // 성판악·붉은오름·심해 협곡: 흐리게 (누르면 이유를 알려 줌)
+  $('#saveBtn').classList.toggle('nosave', !canSaveHere() || !!S.fast);   // 2배속 중에도 흐리게
+  $('#fastBtn').hidden = !rpg();                                           // 2배속은 키우기에서만
+  $('#fastBtn').classList.toggle('on', !!S.fast);
+  setHTML($('#fastBtn'), S.fast ? '⏩ 2배속 켜짐' : '⏩ 2배속');           // 성판악·붉은오름·심해 협곡: 흐리게 (누르면 이유를 알려 줌)
   if (els.sky) updateSky();
 }
 $('#attackBtn').onclick = attackMonster;
@@ -5615,7 +5653,7 @@ function placeName() {
    컴퓨터를 다시 켜면 사라짐. 컴퓨터의 파일(localStorage·쿠키 등)이나 서버에는 절대 보내지 않음 */
 const MEMORY_KEY = 'jeju-travel-memory';
 // 저장하지 않는 잠깐의 상태: 걷던 목적지, 점프, 벌떼, 위험 유예, 퀴즈 (불러오면 모두 없는 채로 시작)
-const MEMORY_RESET = { target: null, pending: null, path: null, jump: null, bees: null, danger: null, quiz: null, inQuiz: false };
+const MEMORY_RESET = { target: null, pending: null, path: null, jump: null, bees: null, danger: null, quiz: null, inQuiz: false, fast: false };   // 2배속도 끈 채로 이어서 함
 function memoryRead() {
   try { const m = JSON.parse(sessionStorage.getItem(MEMORY_KEY)); return m && m.state && m.state.diff === 'rpg' ? m : null; }
   catch { return null; }
@@ -5625,6 +5663,7 @@ function canSaveHere() { return !NO_SAVE.includes(S.stage); }
 function memorySave() {
   if (!rpg() || !canPlay()) return;
   if (!canSaveHere()) { blockedBubble('🚫 여기서는 저장할 수 없어요', '성판악·붉은오름·심해 협곡에서는 저장할 수 없어요. 다른 지역으로 옮긴 뒤 저장해 주세요'); return; }
+  if (S.fast) { blockedBubble('⏩ 2배속 중에는 저장할 수 없어요', '2배속 버튼을 다시 눌러 원래 속도로 돌아온 뒤 저장해 주세요'); return; }
   if (S.danger || S.jump) { blockedBubble('💾 지금은 저장할 수 없어요', '위험에서 벗어나거나 점프가 끝난 뒤에 저장해 주세요'); return; }
   // 그림 요소(el)는 빼고 값만 저장. 그림은 불러올 때 다시 그림
   const state = JSON.parse(JSON.stringify({ ...S, ...MEMORY_RESET }, (k, v) => v instanceof Node ? undefined : v));
@@ -5770,7 +5809,7 @@ $('#splash img').decode().catch(() => {}).then(() => {   // 이미지가 준비�
 /* ---------------- 게임 루프 ---------------- */
 let last = performance.now();
 function loop(t) {
-  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  const dt = Math.min(0.1, (t - last) / 1000) * timeScale(); last = t;   // 키우기 2배속: 게임 안의 모든 시간이 2배로 흐름
   if (S.running && !S.paused) {
     if (rpg()) { S.clock += dt; warmTick(dt); } else S.remaining -= dt;
     S.stay += dt;
@@ -5843,7 +5882,7 @@ const I18N_BLOCKS = {
         • ⏰ <b>T(ㅅ)</b> · Grow mode: see the round clock even without buying a Watch. The game pauses while you look, and only the T key closes it.<br>
         • 🌻 <b>M(ㅡ)</b> · Grow mode: jump straight to Day 1 of Summer, during the Day. You can't undo it.
       `,
-  memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the top left of the game screen. You can't save in <b>Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon</b>. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
+  memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the top left of the game screen. You can't save in <b>Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon</b>, or while <b>⏩ 2x speed</b> is on. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
 };
 ﻿// [?쒓뎅?? ?곸뼱] 吏?(寃뚯엫 ?덉쓽 紐⑤뱺 ?쒓뎅??湲??
 const I18N_EN = [
@@ -6225,6 +6264,14 @@ const I18N_EN = [
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
   ['🏠 남원읍 오두막', '🏠 Namwon Cabin'],
+  ['⏩ 2배속 켜짐', '⏩ 2x ON'],
+  ['⏩ 2배속', '⏩ 2x speed'],
+  ['게임 안의 시간을 2배로 빨리 감기', 'Fast-forward game time at 2x'],
+  ['2배속으로 빨리 감을까요?', 'Fast-forward at 2x speed?'],
+  ['⚠️ 게임 안의 시간이 2배로 빨리 흘러요.<br>🌗 밤낮이 2배 빨리 바뀌고, 🌸 계절도 2배 빨리 지나가요.<br>☁️ 구름 · 👾 몬스터(움직임·공격) · 🧒 캐릭터도 2배 빨라져요.<br>💔 비바람·추위·어둠처럼 체력이 줄어드는 일도 2배 자주 일어나요.<br>💾 2배속인 동안에는 저장할 수 없어요.<br><small>2배속 버튼을 다시 누르면 바로 원래 속도로 돌아와요</small>', '⚠️ Game time will run twice as fast.<br>🌗 Day and night change 2x faster, and 🌸 seasons pass 2x faster too.<br>☁️ Clouds · 👾 monsters (moving and attacking) · 🧒 your character also go 2x faster.<br>💔 Things that lower your HP, like storms, cold and darkness, happen 2x as often.<br>💾 You can\'t save while 2x speed is on.<br><small>Press the 2x button again to go straight back to normal speed</small>'],
+  ['2배속 켜기', 'Turn on 2x'],
+  ['⏩ 2배속 중에는 저장할 수 없어요', '⏩ You can\'t save at 2x speed'],
+  ['2배속 버튼을 다시 눌러 원래 속도로 돌아온 뒤 저장해 주세요', 'Press the 2x button again to return to normal speed, then save'],
   ['한씨네 오두막 뒷마당', 'Han Family Cabin Backyard'],
   ['오두막 침실', 'Cabin Bedroom'],
   ['오두막 2층', 'Cabin Loft'],
@@ -6242,7 +6289,7 @@ const I18N_EN = [
   ['뒷마당은 여기까지예요. 왼쪽 끝이나 뒷문으로 오두막에 돌아가요.', 'The backyard ends here. Go back into the cabin from the left edge or the back door.'],
   ['🌑 전등을 껐어요', '🌑 Lights off'],
   ['💡 전등을 켰어요', '💡 Lights on'],
-  ['밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>', 'At night the whole cabin (bedroom and loft too) gets very dark, and a little dark in the morning and evening. Daytime stays the same.<br><small>Tap the switch by the door again, or press Z(ㅋ) in front of it, to turn the lights on</small>'],
+  ['밤에는 오두막 전체(침실·2층 포함)가 아주 캄캄해지고, 아침·저녁에는 조금 어두워져요. 낮에는 그대로예요.<br><small>창문 옆 스위치를 다시 누르거나, 스위치 앞에서 Z(ㅋ) 키를 누르면 켜져요</small>', 'At night the whole cabin (bedroom and loft too) gets very dark, and a little dark in the morning and evening. Daytime stays the same.<br><small>Tap the switch by the window again, or press Z(ㅋ) in front of it, to turn the lights on</small>'],
   ['오두막이 다시 환해졌어요.', 'The cabin is bright again.'],
   ['돌창고', 'Stone Storehouse'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
