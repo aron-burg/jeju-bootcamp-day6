@@ -913,7 +913,7 @@ const BAKERY_ROPE_MSG = ['🚧 아직 들어갈 수 없어요', '안쪽 의자�
 const BAKERY_LEVEL = 3, BREAD_NEED = 2;   // 가게를 살 수 있는 레벨, 감귤빵 하나에 드는 감귤 수
 let BAKERY_FRONT = null;   // 서귀포 시내 그림에서 빵집 가게의 자리 (artSeogwipo가 화면 크기에 맞춰 정함): { x0, x1, door }
 // 비밀 스테이지 9-3 꽃집 (키우기): 서귀포 시내의 '꽃집' 간판 가게. 가게를 누르거나 가게 문 앞에서 Z(ㅋ)로 들어가고, 문으로만 나감
-// 꽃집 주인이 백년초 꽃(1개 2코인, 되팔 수 없음, 30개까지)을 팜. 먹을 수 없는 기타 소모품이라 가방의 '기타 소모품'에 들어감
+// 꽃집 주인 코니핀이 백년초 꽃(1개 2코인, 되팔 수 없음, 30개까지)을 팜. 먹을 수 없는 기타 소모품이라 가방의 '기타 소모품'에 들어감
 const FLOWER = 21;
 const FLOWER_IN = { x: 10, y: 76 }, FLORIST = { x: 52, y: 49 }, FLORIST_FRONT = { x: 52, y: 70 };   // 안쪽 문 앞, 꽃집 주인, 주인 앞
 const FLOWER_WALL_MSG = ['🚧 더 갈 수 없어요', '벽으로 막혀 있어요. 꽃집에서 나가려면 문을 이용하세요.'];
@@ -2836,7 +2836,7 @@ function enterFlower() {
   if (shopClosed()) { showBubble(...SHOP_CLOSED_MSG); return; }   // 꽃집도 다른 상점처럼 밤·아침에 닫힘
   changeStage(FLOWER, null);
   S.char = { ...FLOWER_IN }; positionChar();
-  showBubble('💐 꽃집', '꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>');
+  showBubble('💐 꽃집', '꽃향기가 가득해요! 꽃집 주인 코니핀을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>');
 }
 function exitFlower() {
   if (!S.running || S.stage !== FLOWER) return;
@@ -2854,9 +2854,9 @@ function canBuyFlower() { return Math.min(Math.floor(S.coins / CFLOWER.price), C
 function renderFlorist() {
   const have = S.food.cflower || 0, n = canBuyFlower(), btn = (id, txt, on, main) => `<button id="${id}"${main ? ' class="btn-primary"' : ''}${on ? '' : ' disabled'}>${txt}</button>`;
   $('#bakeryIcon').textContent = '👩‍🌾';
-  $('#bakeryTitle').textContent = '꽃집 주인';
+  $('#bakeryTitle').textContent = '코니핀';
   $('#bakeryNote').innerHTML = (bakeryMsg ? `<b style="display:inline;color:#2a9d8f">${bakeryMsg}</b><br>` : '')
-    + `"제주 바닷가에서 핀 노란 백년초 꽃이란다. 하나 가져가 보렴!"<br>`
+    + `"제주 바닷가에서 핀 노란 백년초 꽃이란다."<br>`
     + `${CFLOWER_ICON} <b>백년초 꽃</b> · 1개 ${CFLOWER.price}코인 <small>(최대 ${CFLOWER.max}개)</small><br>`
     + `지금 ${have}/${CFLOWER.max}개 · 가진 코인 ${S.coins}개<br><small>먹을 수는 없고, 되팔 수도 없어요</small>`
     + (have >= CFLOWER.max ? `<br><b style="display:inline;color:#e04848">백년초 꽃은 ${CFLOWER.max}개까지만 가질 수 있어요.</b>` : S.coins < CFLOWER.price ? `<br><b style="display:inline;color:#e04848">코인이 모자라요.</b>` : '');
@@ -4669,7 +4669,7 @@ function renderStage() {
   if (s === FLOWER) {
     roomSpot('꽃집에서 나가기', [4, 27.5, 12, 34], FLOWER_IN, exitFlower);
     const el = document.createElement('div'); el.className = 'item bld florist'; el.style.textAlign = 'center';
-    el.innerHTML = '👩‍🌾<span class="npc-name">꽃집 주인</span>';
+    el.innerHTML = '👩‍🌾<span class="npc-name">코니핀</span>';
     el.style.left = FLORIST.x + '%'; el.style.top = FLORIST.y + '%';
     el.onclick = e => { e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return; if (nearFlorist()) openFlorist(); else setTarget(FLORIST_FRONT.x, FLORIST_FRONT.y, { action: openFlorist }); };
     scene.appendChild(el);
@@ -6931,12 +6931,12 @@ const I18N_EN = [
   ['📜 퀘스트: 백년초 꽃 {0}/{1}개', '📜 Quest: Baengnyeoncho flowers {0}/{1}'],
   ['고급 상점 주인', 'Luxury Shopkeeper'],
   ['꽃집에서 나가기', 'Leave the flower shop'],
-  ['꽃집 주인', 'Florist'],
+  ['코니핀', 'Conipin'],
   ['코니핀 꽃집', 'Conipin Flowers'],
   ['💐 꽃집', '💐 Flower Shop'],
-  ['꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It smells of flowers! Tap the florist to buy yellow Baengnyeoncho flowers.<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
+  ['꽃향기가 가득해요! 꽃집 주인 코니핀을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It smells of flowers! Tap Conipin, the florist, to buy yellow Baengnyeoncho flowers.<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
   ['벽으로 막혀 있어요. 꽃집에서 나가려면 문을 이용하세요.', 'A wall blocks the way. Use the door to leave the flower shop.'],
-  ['"제주 바닷가에서 핀 노란 백년초 꽃이란다. 하나 가져가 보렴!"', '"These yellow Baengnyeoncho flowers bloomed on the Jeju shore. Take one home!"'],
+  ['"제주 바닷가에서 핀 노란 백년초 꽃이란다."', '"These yellow Baengnyeoncho flowers bloomed on the Jeju shore."'],
   ['<b>백년초 꽃</b> · 1개 {0}코인 <small>(최대 {1}개)</small>', '<b>Baengnyeoncho Flower</b> · {0} coins each <small>(up to {1})</small>'],
   ['지금 {0}/{1}개 · 가진 코인 {2}개', 'You have {0}/{1} · Coins {2}'],
   ['먹을 수는 없고, 되팔 수도 없어요', 'You can\'t eat it or sell it back'],
