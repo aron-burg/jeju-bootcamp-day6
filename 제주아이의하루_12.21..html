@@ -5135,6 +5135,8 @@ function atLadder() {
 // 키우기: 제주시·서귀포 중산간 상점 안의 오른쪽 끝은 투명한 벽 (x %). 닿아도 말풍선은 띄우지 않음
 const MID_SHOP_WALL = 94;
 function midShopWall() { return rpg() && S.stage === SHOP && isMid(S.shopFrom); }
+function cityShopWall() { return S.stage === SHOP && S.shopFrom === SEOGWIPO; }   // 서귀포 시내 비밀 상점: 양쪽 끝 모두 투명한 벽 (문으로만 나감, 안내 말은 없음)
+const CITY_SHOP_WALL_L = 6;
 function atExitDoor() { return (S.stage === CABIN || S.stage === SHOP) && S.char.x <= 22 && Math.abs(S.char.y - SHOP_IN.y) <= 14; }
 function pickUp() {
   const c = els.ch.getBoundingClientRect();
@@ -5249,7 +5251,8 @@ function walk(step) {
     positionChar();
     blockedBubble(...TOP_WALL_MSG);
   }
-  if (midShopWall() && S.char.x > MID_SHOP_WALL) { S.char.x = MID_SHOP_WALL; positionChar(); }   // 중산간 상점 오른쪽 끝: 투명한 벽 (안내 말은 없음)
+  if ((midShopWall() || cityShopWall()) && S.char.x > MID_SHOP_WALL) { S.char.x = MID_SHOP_WALL; positionChar(); }   // 중산간·서귀포 시내 상점 오른쪽 끝: 투명한 벽 (안내 말은 없음)
+  if (cityShopWall() && S.char.x < CITY_SHOP_WALL_L) { S.char.x = CITY_SHOP_WALL_L; positionChar(); }   // 서귀포 시내 상점 왼쪽 끝: 투명한 벽
   if (S.stage === BAKERY && !S.bakery && S.char.x > BAKERY_ROPE) {   // 빵집을 사기 전: 안쪽 의자 앞은 줄로 막힘
     S.char.x = BAKERY_ROPE; positionChar();
     S.target = null; S.path = null; S.pending = null; if (els.target) els.target.style.display = 'none';
@@ -6079,7 +6082,7 @@ function navMove(dir) {
   if (S.stage === YARD) { if (dir < 0) goRoom(CABIN, ROOM_IN_R); else blockedBubble(...YARD_WALL_MSG); return; }   // 뒷마당: 왼쪽 끝 = 오두막, 오른쪽 끝은 투명한 벽
   if (S.stage === BAKERY) { blockedBubble(...BAKERY_WALL_MSG); return; }   // 빵집: 양쪽 끝은 보이지 않는 벽 (문으로만 나감)
   if (S.stage === FLOWER) { blockedBubble(...FLOWER_WALL_MSG); return; }   // 꽃집: 양쪽 끝은 보이지 않는 벽 (문으로만 나감)
-  if (S.stage === SHOP) { if (dir > 0 && midShopWall()) return; exitShop(); return; }     // 상점에서는 어느 버튼이든 밖으로 (중산간 상점의 오른쪽 끝은 말없이 막힘)
+  if (S.stage === SHOP) { if (dir > 0 && midShopWall() || cityShopWall()) return; exitShop(); return; }     // 상점에서는 어느 버튼이든 밖으로 (중산간 상점의 오른쪽 끝은 말없이 막힘)
   if (S.stage === WARE) { if (dir === wareSide()) enterTunnel(); else blockedBubble(...WARE_WALL_MSG); return; }   // 물류창고: 굴 쪽 = 제주물류터널, 사다리 쪽 끝은 보이지 않는 벽 (사다리로만 나감)
   if (S.stage === TUNNEL) { leaveTunnel(dir < 0 ? 2 : SEO); return; }   // 제주물류터널: ◀ 제주시 물류창고, ▶ 서귀포 물류창고
   if (S.stage === GDJ) { exitGwandeok(); return; }   // 관덕정: 어느 버튼이든 우리 동네로
