@@ -1610,7 +1610,7 @@ function hitJelly() {   // 공격은 되지만 피해는 늘 0%
 }
 const BEE_FLY = 0.5;   // 벌떼가 나무 둘레를 나는 시간(초)
 function beeQuiet() { return rpg() && season().id === 'winter'; }   // 키우기의 겨울: 벌들이 둔해져서 벌집 나무도 보통 나무와 같음
-function beeSwarm(tree) {
+function beeSwarm(tree, to = 1) {   // to: 벌떼에 쫓겨 가는 곳 (3스테이지 = 김녕 바닷가, 7스테이지 남원읍·감귤 수확 = 성산 일출봉)
   if (beeQuiet()) { showBubble('🌳 지나갈 수 없습니다', ''); return; }
   if (S.job === 'beekeeper') {   // 양봉업자: 벌들과 원래 친구라 아무 일도 없음
     showBubble('🐝 벌들이 반갑게 인사해요', '양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!');
@@ -1621,18 +1621,26 @@ function beeSwarm(tree) {
   el.style.left = tree.x + '%'; el.style.top = tree.y + '%';
   el.innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<i style="--a:${i * 60}deg;--r:${(i % 2 ? 0.75 : 1.05) * treeR()}px">🐝</i>`).join('');
   scene.appendChild(el);
-  S.bees = { t: 0, el };
+  S.bees = { t: 0, el, to };
 }
-// 벌떼가 다 날고 나면 해안가로 이동하고, 그때 체력이 줄어듦.
+// 3스테이지 나무를 건드림 (누르거나, 나무 옆에서 Z(ㅋ)): 벌집 나무면 벌떼, 아니면 지나갈 수 없다는 알림
+function touchOak(t) { if (t.bee) beeSwarm(t); else showBubble('🌳 지나갈 수 없습니다', ''); }
+function nearOak() {   // 아이 바로 옆의 3스테이지 나무 (가장 가까운 것)
+  if (S.stage !== 2 || !S.trees) return null;
+  const W = scene.clientWidth, H = scene.clientHeight;
+  return S.trees.filter(treeNear).sort((a, b) => pxDist(a, S.char, W, H) - pxDist(b, S.char, W, H))[0] || null;
+}
+// 벌떼가 다 날고 나면 해안가(김녕 바닷가 또는 성산 일출봉)로 이동하고, 그때 체력이 줄어듦.
 // 그 전에 다른 스테이지로 빠져나가면 changeStage가 S.bees를 지워서 아무 일도 없음
 function beeTick(dt) {
   if (!S.bees) return;
   if (beeQuiet()) { S.bees.el.remove(); S.bees = null; return; }   // 날던 중에 겨울이 되면 벌떼가 그냥 돌아감 (피해 없음)
   S.bees.t += dt;
   if (S.bees.t < BEE_FLY) return;
+  const to = S.bees.to || 1;   // 3스테이지는 김녕 바닷가, 7스테이지(남원읍)·감귤 수확은 성산 일출봉
   S.bees.el.remove(); S.bees = null;
   closeModal('mapModal');   // 그사이 지도를 열었다면 닫음
-  changeStage(1, null);
+  changeStage(to, null);
   damage(30, '🐝 벌떼 -30%');
   if (!S.running) return;
   showBubble('🐝 벌떼와 친구가 되어 해안가로 놀러갔습니다.!?', '❤️ 체력 -30%');
@@ -1732,6 +1740,7 @@ function startGame(dongIdx) {
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
+    namBees: null,                 // 키우기 남원읍: 벌집이 있는 나무 번호 2개 (처음 쓸 때 고름)
     nightWarned: false,            // 밤(추위 2배) 알림을 했는지
     jaywalks: 0, jayGrace: false, jayUntil: -1,  // 키우기: 걸어서 한 무단횡단 횟수, 경고 뒤 도로를 벗어날 때까지 다시 세지 않음
     priceSeed: Math.floor(Math.random() * 1e5),   // 키우기: 중산간 상점의 날마다 바뀌는 물류비를 게임마다 다르게
@@ -2376,9 +2385,20 @@ function besideTree(t) {
   }
 }
 function treeNear(t) { return pxDist(t, S.char, scene.clientWidth, scene.clientHeight) <= treeR() + 26; }
+// 7스테이지 남원읍: 감귤이 아닌 나무 6그루(빨강·노랑) 중 무작위 2그루에 벌집 (게임마다 새로 고름, 표시 안 함). 벌떼에 쫓기면 성산 일출봉으로
+// 감귤을 딸 때도 1% 확률로 벌떼가 나옴 (남원읍·뒷마당). 키우기의 겨울에는 3스테이지처럼 벌들이 둔해서 나오지 않음
+const TANGERINE_BEE = 0.01;
+function namBees() {   // 벌집이 있는 남원읍 나무 번호 (예전 여행 기억에는 없으므로 처음 쓸 때 고름)
+  if (!S.namBees) S.namBees = shuffle(FRUIT_TREES.map((t, i) => t.c === 'orange' ? -1 : i).filter(i => i >= 0)).slice(0, 2);
+  return S.namBees;
+}
+function touchFruitTree(i) {   // 감귤이 아닌 나무를 건드림: 벌집이면 3스테이지와 같은 벌떼, 아니면 지금처럼
+  if (namBees().includes(i) && !beeQuiet()) beeSwarm(ALL_FRUIT[i], SEONGSAN);
+  else showBubble('아무것도 찾지 못했다', '');
+}
 function clickFruitTree(i) {
   const t = ALL_FRUIT[i];
-  if (t.c !== 'orange') { showBubble('아무것도 찾지 못했다', ''); return; }
+  if (t.c !== 'orange') { touchFruitTree(i); return; }
   if (treeNear(t)) { pickTangerine(i); return; }
   const p = besideTree(t);
   if (p) setTarget(p.x, p.y, { action: () => pickTangerine(i) });
@@ -2395,13 +2415,18 @@ function pickTangerine(i) {
   S.orchard[i] = dayCount() * DAY_CYCLE + dayParts(dayCount())[0].to;   // 다음 날 저녁이 시작될 때 (그날 계절의 낮 길이에 따름)
   showFruit();
   showBubble('🍊 감귤 하나를 땄다!', `가방에 ${n + 1}개 있어요. 먹으면 체력이 ${TANGERINE.heal}% 회복돼요.`);
+  if (!beeQuiet() && Math.random() < TANGERINE_BEE) {   // 1%: 감귤을 따다가 숨어 있던 벌집을 건드림 → 성산 일출봉으로 (감귤은 이미 땀)
+    if (S.job === 'beekeeper') showBubble('🍊 감귤을 따다가 벌들을 만났어요', `가방에 ${n + 1}개 있어요.<br>🐝 양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!`);
+    else beeSwarm(ALL_FRUIT[i], SEONGSAN);
+  }
 }
-// Z(ㅋ) 키: 가까운 주황색 나무에서 감귤을 땀 (열매가 있는 나무 먼저)
+// Z(ㅋ) 키: 바로 옆 나무를 건드림. 열매가 열린 주황색 나무가 있으면 감귤을 따고, 없으면 가장 가까운 나무 (빨강·노랑 나무는 벌집일 수 있음)
 function pickNearTree() {
   const W = scene.clientWidth, H = scene.clientHeight;
-  const near = stageTrees().filter(o => o.t.c === 'orange' && treeNear(o.t))
-    .sort((a, b) => fruitRipe(b.i) - fruitRipe(a.i) || pxDist(a.t, S.char, W, H) - pxDist(b.t, S.char, W, H))[0];
-  if (near) pickTangerine(near.i);
+  const near = stageTrees().filter(o => treeNear(o.t)).sort((a, b) => pxDist(a.t, S.char, W, H) - pxDist(b.t, S.char, W, H));
+  const o = near.find(o => o.t.c === 'orange' && fruitRipe(o.i)) || near[0];
+  if (!o) return;
+  if (o.t.c === 'orange') pickTangerine(o.i); else touchFruitTree(o.i);
 }
 
 // 낮은 돌담을 두른 밭 (중문 입구와 서귀포 시내에서 씀)
@@ -4132,7 +4157,7 @@ function renderStage() {
       el.onclick = e => {
         e.stopPropagation();
         if (!S.running || S.paused || S.inQuiz) return;
-        if (t.bee) beeSwarm(t); else showBubble('🌳 지나갈 수 없습니다', '');
+        touchOak(t);
       };
       scene.appendChild(el);
     });
@@ -4475,7 +4500,7 @@ function pickUp() {
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
   else if (isMid(S.stage) && inCabinArea(S.char)) enterCabin(S.stage);   // 중산간 오두막 그림이나 문 앞: Z(ㅋ)로 오두막 안으로
-  else { const f = shopAtEntrance(); if (f !== null) enterShop(f); }   // 상점 입구: Z(ㅋ)로 안으로
+  else { const f = shopAtEntrance(), oak = nearOak(); if (f !== null) enterShop(f); else if (oak) touchOak(oak); }   // 상점 입구: Z(ㅋ)로 안으로 / 3스테이지 나무 옆: Z(ㅋ)로 건드림 (벌집이면 벌떼)
 }
 // Z(ㅋ) 키로 들어갈 수 있는 상점 입구: 문 앞이나 상점 건물 바로 옆이면 그 상점(enterShop에 넘길 값), 아니면 null
 // 연동 비밀 상점(연동 건물 모두) · 키우기의 아라동 고급 상점(아라동 건물 모두) · 제주시·서귀포 중산간 상점 · 서귀포 시내 비밀 상점(주황 지붕 집)
@@ -6296,6 +6321,8 @@ const I18N_EN = [
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
   ['🏠 남원읍 오두막', '🏠 Namwon Cabin'],
+  ['🍊 감귤을 따다가 벌들을 만났어요', '🍊 You met some bees while picking a tangerine'],
+  ['가방에 {0}개 있어요.<br>🐝 양봉업자에게 벌떼는 친구예요. 아무 피해도 없어요!', 'You have {0} in your bag.<br>🐝 Bees are a beekeeper\'s friends. No harm done!'],
   ['⏩ 2배속 켜짐', '⏩ 2x ON'],
   ['⏩ 2배속', '⏩ 2x speed'],
   ['게임 안의 시간을 2배로 빨리 감기', 'Fast-forward game time at 2x'],
