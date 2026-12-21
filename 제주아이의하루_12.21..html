@@ -522,7 +522,7 @@
         • ☀️ <b>U(ㅕ)</b> · 모든 모드: 모든 지역이 맑아져요. 다시 누르면 원래 날씨로 돌아가요. (맑은 동안 비바람은 옮겨 가지 않아요)<br>
         • 🚦 <b>J(ㅓ)</b> · 모든 모드: 해안도로 신호가 계속 초록불이 돼요. 다시 누르면 원래 신호로 돌아가요.<br>
         • 🌋 <b>E(ㄷ)</b> · 모든 모드: 한라산이 분출하는 모습을 보여 줘요. 다시 누르면 꺼져요. (보기만 바뀌어요)<br>
-        • ⏰ <b>T(ㅅ)</b> · 키우기: 시계를 사지 않아도 둥근 시계를 볼 수 있어요. 보는 동안 게임이 멈추고, T키를 다시 눌러야 닫혀요.<br>
+        • ⏰ <b>T(ㅅ)</b> · 키우기: 시계를 사지 않아도 둥근 시계를 볼 수 있어요. 보는 동안에도 시간은 계속 흘러서 시침이 움직여요(날씨·몬스터 조심!). T키를 다시 눌러야 닫혀요.<br>
         • 🌻 <b>M(ㅡ)</b> · 키우기: 바로 여름 1일째 낮이 돼요. 되돌릴 수 없어요.
       </div>
       <button class="howto-btn" id="langBtn" data-noi18n>🌐 영어로 번역(ENG)</button>
@@ -4937,7 +4937,9 @@ function drawClock() {
   $('#clockNow').textContent = `${dayPart().icon} ${dayCount()}일째 ${dayPart().name}`;
 }
 $('#clockClose').onclick = () => closeModal('clockModal');
-// T(ㅅ)키 치트: 시계를 사지 않아도 볼 수 있고, T키를 다시 눌러야만 닫힘. 가방에서 볼 때처럼 보는 동안 게임이 멈춤
+let clockDrawn = -1;   // T키 시계를 마지막으로 그린 게임 시각(초): 1초마다 다시 그려 시침이 움직이게
+function liveClock() { const s = Math.floor(S.clock); if (s !== clockDrawn) { clockDrawn = s; drawClock(); } }
+// T(ㅅ)키 치트: 시계를 사지 않아도 볼 수 있고, T키를 다시 눌러야만 닫힘. 보는 동안에도 시간이 흐르고 시침이 움직임 (가방 위에서 열면 가방처럼 멈춤)
 function keyClockOpen() { return $('#clockModal').classList.contains('show') && $('#clockModal').classList.contains('by-key'); }
 function toggleClock() {
   const open = id => $('#' + id).classList.contains('show');
@@ -4948,7 +4950,8 @@ function toggleClock() {
     return;
   }
   if (!canPlay() && !(open('bagModal') && !open('eatModal'))) return;
-  S.paused = true;
+  // 게임 중에 T키로 열면 시간이 계속 흐름 (밤낮·날씨·몬스터 모두). 걷던 길과 누르던 방향키만 멈춤. 가방 위에서 열었으면 가방처럼 멈춘 채
+  if (!open('bagModal')) { held.clear(); S.target = null; S.pending = null; if (els.target) els.target.style.display = 'none'; }
   if (document.activeElement) document.activeElement.blur();   // 시계 뒤의 버튼이 스페이스·엔터로 눌리지 않게
   $('#clockModal').classList.add('by-key');
   drawClock(); openModal('clockModal');
@@ -5837,6 +5840,7 @@ function loop(t) {
     if (S.running && rpg()) nightTick();   // 키우기: 아침의 기부 알림이 날씨 알림에 가려지지 않게 나중에
     if (S.running && S.remaining <= 0) { S.remaining = 0; updateHud(); end('lose'); }
     if (S.running) { updateHud(); if (S.inQuiz) updateQuizTime(); }
+    if (S.running && keyClockOpen()) liveClock();   // T키로 연 시계: 시간이 흐르는 대로 시침과 제목을 고침
   }
   requestAnimationFrame(loop);
 }
@@ -5879,7 +5883,7 @@ const I18N_BLOCKS = {
         • ☀️ <b>U(ㅕ)</b> · All modes: every area becomes sunny. Press again to get the normal weather back. (While it's sunny, the rainstorm doesn't move.)<br>
         • 🚦 <b>J(ㅓ)</b> · All modes: the coastal road lights stay green. Press again to get the normal lights back.<br>
         • 🌋 <b>E(ㄷ)</b> · All modes: shows Hallasan erupting. Press again to turn it off. (It only changes the picture.)<br>
-        • ⏰ <b>T(ㅅ)</b> · Grow mode: see the round clock even without buying a Watch. The game pauses while you look, and only the T key closes it.<br>
+        • ⏰ <b>T(ㅅ)</b> · Grow mode: see the round clock even without buying a Watch. Time keeps flowing while you look, so the hand moves (watch out for weather and monsters!). Only the T key closes it.<br>
         • 🌻 <b>M(ㅡ)</b> · Grow mode: jump straight to Day 1 of Summer, during the Day. You can't undo it.
       `,
   memoryNote: `💾 <b>Travel Memory</b> (Grow mode only): there is no autosave. Your one Travel Memory is overwritten only when you press <b>Save</b> at the top left of the game screen. You can't save in <b>Seongpanak, Bulgeun Oreum or the Deep-Sea Canyon</b>, or while <b>⏩ 2x speed</b> is on. It is kept only for a while in your browser, so it survives a refresh, but it is never saved to files on this computer or to a server. It is erased completely when you close the tab, clear the cache, or restart the computer, and you can delete it yourself at any time.`,
