@@ -700,7 +700,7 @@
     <div class="big-icon">⏩</div>
     <h2>2배속으로 빨리 감을까요?</h2>
     <div class="stats" id="fastNote">⚠️ 게임 안의 시간이 2배로 빨리 흘러요.<br>🌗 밤낮이 2배 빨리 바뀌고, 🌸 계절도 2배 빨리 지나가요.<br>☁️ 구름 · 👾 몬스터(움직임·공격) · 🧒 캐릭터도 2배 빨라져요.<br>💔 비바람·추위·어둠처럼 체력이 줄어드는 일도 2배 자주 일어나요.<br>💾 2배속인 동안에는 저장할 수 없어요.<br><small>2배속 버튼을 다시 누르면 바로 원래 속도로 돌아와요</small></div>
-    <div class="modal-actions"><button class="btn-primary" id="fastYes">2배속 켜기</button><button id="fastNo">아니오(Esc)</button></div>
+    <div class="modal-actions"><button class="btn-primary" id="fastYes">2배속 켜기(Space)</button><button id="fastNo">아니오(Esc)</button></div>
   </div>
 </div>
 
@@ -2749,7 +2749,7 @@ function renderBakery() {
       + `⭐ 레벨 ${BAKERY_LEVEL} 이상만 살 수 있어요 · 지금 레벨 ${S.level} · 가진 코인 ${S.coins}개<br>`
       + `🪑 사면 안쪽 창가 의자에서 쉴 수 있어요 (10초마다 체력 +${BENCH_HEAL * 2}%)<br>🍞 감귤 ${BREAD_NEED}개로 맛있는 감귤빵을 만들 수 있어요`
       + (!lv ? `<br><b style="display:inline;color:#e04848">레벨 ${BAKERY_LEVEL}이 되면 다시 와 주렴.</b>` : !rich ? `<br><b style="display:inline;color:#e04848">코인이 ${price - S.coins}개 모자라요.</b>` : '');
-    $('#bakeryActions').innerHTML = btn('bakeryBuy', `🥐 ${price}코인에 빵집 사기`, lv && rich, true) + btn('bakeryClose', '닫기(Esc)', true);
+    $('#bakeryActions').innerHTML = btn('bakeryBuy', `🥐 ${price}코인에 빵집 사기(Space)`, lv && rich, true) + btn('bakeryClose', '닫기(Esc)', true);
     $('#bakeryBuy').onclick = buyBakery;
   } else {
     const t = S.food.tangerine || 0, b = S.food.tbread || 0, n = canBake();
@@ -4794,6 +4794,16 @@ document.addEventListener('keydown', e => {
     if (['Tab', 'Enter', ' ', 'Escape'].includes(e.key) || isAlt(e)) e.preventDefault();
     return;
   }
+  if (e.code === 'Space' && !combo) {   // 스페이스 바: 열린 창의 '(Space)' 버튼 누르기 (2배속 켜기 · 끝내기 · 빵집 사기)
+    const open = id => $('#' + id).classList.contains('show');
+    const btn = open('quitModal') ? $('#endBtn') : open('fastModal') ? $('#fastYes') : open('bakeryModal') ? $('#bakeryBuy') : null;
+    if (btn) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 초점이 있던 다른 버튼이 함께 눌리지 않게
+      if (!e.repeat && !btn.disabled) btn.click();
+      return;
+    }
+  }
   if (e.key === 'Escape') {   // 열려 있는 창 닫기: 끝내기 확인은 '계속 관광하기', 지도는 '닫기'와 같음
     const open = id => $('#' + id).classList.contains('show');
     if (open('quitModal')) $('#keepBtn').click();
@@ -6116,7 +6126,7 @@ $('#mapClose').onclick = () => closeModal('mapModal');
 /* ---------------- 관광 끝내기 ---------------- */
 $('#quitBtn').onclick = () => { if (!S.running || S.inQuiz) return; S.paused = true; closeModal('mapModal');
   $('#quitNote').textContent = rpg() ? '지금까지 모은 것으로 점수를 계산해요.' : '지금까지 모은 수집물은 사라져요.';
-  $('#endBtn').textContent = rpg() ? '끝내고 점수 보기' : '끝내기';
+  $('#endBtn').textContent = rpg() ? '끝내고 점수 보기(Space)' : '끝내기(Space)';
   openModal('quitModal'); };
 $('#keepBtn').onclick = () => { closeModal('quitModal'); S.paused = false; };
 $('#endBtn').onclick = () => { closeModal('quitModal');
