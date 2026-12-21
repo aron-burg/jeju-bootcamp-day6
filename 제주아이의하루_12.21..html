@@ -781,7 +781,7 @@ function stageName(s) { return rpg() && s === 2 ? '제주시 중산간' : rpg() 
 // 키우기: 아라동 건물은 모두 비밀 공간인 고급 상점으로 통함. 지도에는 나오지 않음. S.shopFrom이 LUX이면 고급 상점
 const LUX = 'lux', LUX_DONG = 2;       // 고급 상점 표시값, 고급 상점이 있는 동 (아라동)
 const SHOP_NAMES = { 0: '1-1. 상점', 2: '3-2. 제주시 중산간 상점', [SEO]: '5-2. 서귀포 중산간 상점', [SEOGWIPO]: '9-1. 비밀 상점', [LUX]: '1-2. 고급 상점' };
-const CABIN_NAMES = { 2: '3-1. 라산이네 오두막', [SEO]: '5-1. 서귀포 오두막' };
+const CABIN_NAMES = { 2: '3-1. 라산이네 오두막', [SEO]: '5-1. 한씨네 오두막' };
 const SHOP = 7;   // 비밀 스테이지 1-1 상점 번호
 const SHOP_DONG = 1;                   // 상점이 있는 동 (연동)
 const MID_SHOP = { x: 13, y: 38 }, MID_DOOR = { x: 13, y: 52 };   // 키우기: 중산간의 공개 상점(3-2)과 그 앞. 안은 비밀 상점과 같은 곳을 씀
@@ -3292,8 +3292,99 @@ function artGwandeok() {
     ${bed(30, 55, 1)}${bed(70, 55, 2)}${bench(15, 72)}${bench(85, 72)}${bench(15, 92)}${bench(85, 92)}
     ${pigeon(45, 66, 1)}${pigeon(48.5, 68.5, -1)}${pigeon(57, 75, 1)}</svg>`;
 }
-// 라산이네 오두막 안: 통나무 벽, 마루, 왼쪽 출입문, 창문, 벽난로, 침대, 탁자
+// 라산이네 오두막(제주시 중산간) 안: 현대적인 통나무집. 밝은 회벽과 세로 원목 루버 벽, 밝은 원목 마루,
+// 통창 너머 한라산, 검은 펜던트 조명, 무쇠 장작 난로, 패브릭 소파와 둥근 탁자, 떠 있는 선반, 몬스테라 화분, 러그
+// 출입문은 한씨네 오두막과 같은 자리(왼쪽)라서 문 누르기·Z(ㅋ) 나가기 규칙은 그대로
+function artModernCabin() {
+  const R = i => prand(i + 36000);
+  let floor = '';   // 밝은 원목 마루: 넓은 판자와 원근감 있는 이음선
+  for (let i = 0; i < 12; i++) { const y = 440 + i * i * 2.1 + i * 2; floor += `<path d="M0 ${y.toFixed(1)} H1000" stroke="#b98d5c" stroke-width="${(1 + i * .15).toFixed(2)}" opacity=".55"/>`; }
+  for (let i = 0; i < 16; i++) { const x = 60 + i * 62, y0 = 440 + R(i) * 120, y1 = Math.min(720, y0 + 60 + R(i + 40) * 140); floor += `<path d="M${x + (y0 - 440) * .05} ${y0.toFixed(1)} L${x + (y1 - 440) * .05} ${y1.toFixed(1)}" stroke="#b98d5c" stroke-width="1.6" opacity=".45"/>`; }
+  let slats = '';   // 오른쪽 벽의 세로 원목 루버
+  for (let x = 560; x < 1000; x += 18) slats += `<rect x="${x}" y="0" width="12" height="432" fill="${R(x) > .5 ? '#c69a68' : '#bb8f5d'}"/>`;
+  let beams = '';   // 천장 서까래
+  for (let x = -20; x < 1000; x += 125) beams += `<path d="M${x} 0 L${x + 40} 0 L${x + 52} 34 L${x + 12} 34 Z" fill="#9c7448"/>`;
+  const pendant = x => `<path d="M${x} 34 V118" stroke="#222" stroke-width="2"/><path d="M${x - 30} 150 Q${x - 30} 116 ${x} 116 Q${x + 30} 116 ${x + 30} 150 Z" fill="#26282b"/>
+    <ellipse cx="${x}" cy="150" rx="30" ry="5" fill="#ffe7a8"/><ellipse cx="${x}" cy="178" rx="70" ry="34" fill="url(#mcglow)"/>`;
+  let books = '';
+  [['#2f5d62', 20], ['#e0a458', 16], ['#5e7d4e', 22], ['#c8553d', 14], ['#3d405b', 18]].forEach(([c, h], i) => { books += `<rect x="${640 + i * 13}" y="${200 - h}" width="11" height="${h}" rx="1.5" fill="${c}"/>`; });
+  let leaves = '';  // 몬스테라
+  [[-62, -150, -35], [-10, -185, -5], [48, -160, 30], [-75, -95, -60], [70, -105, 55], [10, -120, 10]].forEach(([dx, dy, r], i) => {
+    leaves += `<path d="M960 600 Q${960 + dx * .4} ${600 + dy * .5} ${960 + dx} ${600 + dy}" stroke="#3d6b35" stroke-width="3" fill="none"/>
+      <g transform="translate(${960 + dx} ${600 + dy}) rotate(${r})"><path d="M0 -38 C34 -34 40 10 0 34 C-40 10 -34 -34 0 -38 Z" fill="${i % 2 ? '#2f7d4a' : '#3a9157'}"/>
+      <path d="M0 -34 V30 M0 -14 L-18 -26 M0 -14 L18 -26 M0 6 L-22 -4 M0 6 L22 -4" stroke="#1f5a34" stroke-width="2"/></g>`;
+  });
+  return `
+  <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="mcwall" x2="0" y2="1"><stop offset="0" stop-color="#f4efe6"/><stop offset="1" stop-color="#e6ddcf"/></linearGradient>
+      <linearGradient id="mcfloor" x2="0" y2="1"><stop offset="0" stop-color="#d9b27f"/><stop offset="1" stop-color="#c99c66"/></linearGradient>
+      <linearGradient id="mcsky" x2="0" y2="1"><stop offset="0" stop-color="#8fcdf2"/><stop offset="1" stop-color="#d7eefb"/></linearGradient>
+      <radialGradient id="mcglow"><stop offset="0" stop-color="#fff2c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="mcsofa" x2="0" y2="1"><stop offset="0" stop-color="#8aa39a"/><stop offset="1" stop-color="#6f8a80"/></linearGradient>
+    </defs>
+    <rect width="1000" height="720" fill="url(#mcwall)"/>
+    ${slats}
+    <rect x="556" y="0" width="4" height="432" fill="#a57b4c" opacity=".5"/>
+    <rect width="1000" height="34" fill="#b88b59"/>${beams}
+    <!-- 통창: 검은 창틀 너머 중산간과 한라산 -->
+    <rect x="215" y="70" width="315" height="300" fill="url(#mcsky)"/>
+    <path d="M215 250 Q300 150 372 168 Q430 130 530 215 V370 H215 Z" fill="#9db7c9" opacity=".9"/>
+    <path d="M215 300 Q290 262 360 290 Q440 250 530 292 V370 H215 Z" fill="#7fa65a"/>
+    <path d="M215 335 Q320 312 420 334 Q480 322 530 338 V370 H215 Z" fill="#5d8a42"/>
+    <rect x="215" y="70" width="315" height="300" fill="none" stroke="#24262a" stroke-width="10"/>
+    <path d="M320 70 V370 M425 70 V370 M215 250 H530" stroke="#24262a" stroke-width="6"/>
+    <rect x="205" y="370" width="335" height="10" rx="2" fill="#d4c6b0"/>
+    ${pendant(470)}${pendant(690)}
+    <!-- 출입문 (왼쪽): 매끈한 짙은 회색 문과 긴 손잡이, 옆 벽등 -->
+    <rect x="34" y="222" width="127" height="236" rx="3" fill="#c9bba5"/>
+    <rect x="44" y="232" width="107" height="222" rx="2" fill="#3c4046"/>
+    <rect x="52" y="240" width="91" height="206" rx="2" fill="none" stroke="#4b5057" stroke-width="2"/>
+    <rect x="128" y="305" width="7" height="82" rx="3.5" fill="#c9a86a"/>
+    <rect x="176" y="268" width="14" height="26" rx="4" fill="#26282b"/><ellipse cx="183" cy="300" rx="22" ry="12" fill="url(#mcglow)"/>
+    <!-- 떠 있는 선반: 책, 화분, 사진 -->
+    <rect x="610" y="200" width="200" height="9" rx="2" fill="#7a5532"/>
+    ${books}
+    <rect x="724" y="176" width="26" height="24" rx="4" fill="#f2f2ef"/><path d="M737 176 q-14 -18 -4 -30 q4 14 4 30 q2 -20 14 -26 q-4 16 -14 26" fill="#4f8a4c"/>
+    <rect x="764" y="164" width="34" height="36" rx="2" fill="#fff" stroke="#26282b" stroke-width="3"/><path d="M770 192 l9 -14 l7 9 l5 -6 l5 11 Z" fill="#7fa65a"/>
+    <!-- 무쇠 장작 난로 -->
+    <rect x="845" y="0" width="20" height="300" fill="#2a2c2f"/>
+    <rect x="820" y="296" width="70" height="16" rx="4" fill="#2a2c2f"/>
+    <rect x="808" y="310" width="94" height="120" rx="10" fill="#1f2124"/>
+    <rect x="822" y="330" width="66" height="70" rx="6" fill="#2b1a10" stroke="#3a3d41" stroke-width="5"/>
+    <path d="M832 398 Q838 362 855 350 Q858 375 868 362 Q884 382 878 398 Z" fill="#ff8a1f"/><path d="M843 398 Q848 375 857 368 Q864 385 870 398 Z" fill="#ffd23f"/>
+    <path d="M816 430 v18 M894 430 v18" stroke="#1f2124" stroke-width="6"/>
+    <ellipse cx="855" cy="378" rx="90" ry="50" fill="url(#mcglow)" opacity=".7"/>
+    <g fill="#8a5b33" stroke="#6b4426" stroke-width="2"><rect x="760" y="402" width="40" height="13" rx="6"/><rect x="766" y="389" width="40" height="13" rx="6"/><rect x="756" y="415" width="44" height="13" rx="6"/></g>
+    <!-- 바닥과 걸레받이 -->
+    <rect y="432" width="1000" height="288" fill="url(#mcfloor)"/>${floor}
+    <rect y="428" width="1000" height="8" fill="#f8f5ef"/><rect y="436" width="1000" height="3" fill="#000" opacity=".08"/>
+    <!-- 러그 -->
+    <rect x="330" y="560" width="440" height="120" rx="60" fill="#e9dcc6"/>
+    <rect x="352" y="574" width="396" height="92" rx="46" fill="none" stroke="#c9b190" stroke-width="4"/>
+    <!-- 패브릭 소파와 쿠션 -->
+    <ellipse cx="560" cy="512" rx="160" ry="12" fill="#000" opacity=".12"/>
+    <rect x="410" y="420" width="300" height="62" rx="18" fill="url(#mcsofa)"/>
+    <rect x="400" y="462" width="320" height="46" rx="14" fill="#7b968c"/>
+    <rect x="392" y="440" width="34" height="70" rx="14" fill="#6f8a80"/><rect x="694" y="440" width="34" height="70" rx="14" fill="#6f8a80"/>
+    <path d="M560 470 V506" stroke="#62796f" stroke-width="3"/>
+    <rect x="438" y="432" width="58" height="46" rx="12" fill="#e8b04c" transform="rotate(-8 467 455)"/>
+    <rect x="626" y="432" width="56" height="44" rx="12" fill="#f3ead8" transform="rotate(7 654 454)"/>
+    <path d="M410 508 l-6 14 M710 508 l6 14" stroke="#3b2a1b" stroke-width="5" stroke-linecap="round"/>
+    <!-- 둥근 원목 탁자: 귤 바구니와 머그잔 -->
+    <ellipse cx="560" cy="604" rx="110" ry="18" fill="#000" opacity=".13"/>
+    <path d="M500 586 L488 630 M620 586 L632 630 M560 590 V636" stroke="#5a3d22" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="560" cy="580" rx="112" ry="24" fill="#a8754a"/><ellipse cx="560" cy="576" rx="112" ry="22" fill="#c28d5c"/>
+    <path d="M510 566 Q540 586 570 566 Z" fill="#d7c29a"/><circle cx="526" cy="562" r="11" fill="#ff8a1f"/><circle cx="546" cy="558" r="11" fill="#ff9f43"/><circle cx="537" cy="551" r="10" fill="#ff8a1f"/>
+    <rect x="590" y="552" width="20" height="22" rx="4" fill="#fff"/><path d="M610 558 q9 0 9 7 q0 7 -9 7" stroke="#fff" stroke-width="3" fill="none"/>
+    <!-- 몬스테라 화분 -->
+    ${leaves}
+    <path d="M930 600 L938 660 H982 L990 600 Z" fill="#d9d2c5"/><rect x="926" y="594" width="68" height="10" rx="3" fill="#cfc6b6"/>
+  </svg>`;
+}
+// 한씨네 오두막(서귀포 중산간) 안: 통나무 벽, 마루, 왼쪽 출입문, 창문, 벽난로, 침대, 탁자
 function artCabin() {
+  if (S.cabinFrom === 2) return artModernCabin();   // 라산이네 오두막은 현대적인 그림
   let planks = '';
   for (let y = 0; y < 440; y += 40) planks += `<rect x="0" y="${y}" width="1000" height="38" rx="14" fill="${(y / 40) % 2 ? '#9c6a3c' : '#a87545'}"/>`;
   let boards = '';
@@ -4552,7 +4643,7 @@ function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 
   if (!S.running || S.stage !== from) return;
   S.cabinFrom = from;
   changeStage(CABIN, null);
-  showBubble(from === SEO ? '🏠 서귀포 오두막' : '🏠 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
+  showBubble(from === SEO ? '🏠 한씨네 오두막' : '🏠 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
 }
 function exitCabin() {
   if (!S.running || S.stage !== CABIN) return;
@@ -5367,7 +5458,7 @@ const I18N_EN = [
   ['9-1. 비밀 상점', '9-1. Secret Shop'],
   ['1-2. 고급 상점', '1-2. Luxury Shop'],
   ['3-1. 라산이네 오두막', '3-1. Rasan\'s Cabin'],
-  ['5-1. 서귀포 오두막', '5-1. Seogwipo Cabin'],
+  ['5-1. 한씨네 오두막', '5-1. Han\'s Cabin'],
   ['3-3. 제주시 물류창고', '3-3. Jeju-si Warehouse'],
   ['5-3. 서귀포 물류창고', '5-3. Seogwipo Warehouse'],
   ['해녀들이 불을 쬐며 몸을 녹이던 쉼터는?', 'Where did haenyeo warm up by the fire?'],
@@ -5645,7 +5736,7 @@ const I18N_EN = [
   ['기운이 나요!', 'You feel stronger!'],
   [' 몸국의 온기가 사라졌어요', ' The Momguk\'s warmth wore off'],
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
-  ['🏠 서귀포 오두막', '🏠 Seogwipo Cabin'],
+  ['🏠 한씨네 오두막', '🏠 Han\'s Cabin'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
   ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it, to go back out</small>'],
   ['🔒 물류창고 문이 닫혀 있어요', '🔒 The Warehouse is closed'],
