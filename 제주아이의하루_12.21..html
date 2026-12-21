@@ -1824,21 +1824,64 @@ function dirtRoad(W, H, x0, x1, sd, fill) {
 // 중산간 목장의 사실적인 풍경. 마구간(문 앞 CABIN_DOOR)과 울타리는 예전과 같은 자리. 서귀포 쪽은 한라산 능선과 언덕의 감귤밭이 보임
 // 키우기의 겨울: 제주시·서귀포 중산간(과 한씨네 오두막 뒷마당)의 풀밭에 눈이 살짝 덮임
 function snowyGround(s = S.stage) { return rpg() && season().id === 'winter' && (isMid(s) || s === YARD); }
-// 풀밭 위에 얇게 내린 눈: 옅은 흰 막 + 군데군데 쌓인 눈더미(아래에 푸른 그늘) + 반짝이는 눈 알갱이. top: 풀밭이 시작되는 y
+// 눈 그림에 함께 쓰는 그러데이션 (눈 덮인 풀밭·물건 위의 눈·흙길·먼 산의 눈)
+function snowDefs() {
+  return `<defs><linearGradient id="snowfade" x2="0" y2="1"><stop offset="0" stop-color="#f2f6fb" stop-opacity=".62"/><stop offset=".3" stop-color="#eaf1f8" stop-opacity=".34"/><stop offset="1" stop-color="#e4edf6" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="snowbody" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".97"/><stop offset=".55" stop-color="#f1f5fa" stop-opacity=".93"/><stop offset="1" stop-color="#d5e0ec" stop-opacity=".9"/></linearGradient>
+    <linearGradient id="snowcap" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef3f8"/><stop offset="1" stop-color="#c9d6e4"/></linearGradient>
+    <linearGradient id="snowroad" x2="0" y2="1"><stop offset="0" stop-color="#f3f6fa"/><stop offset="1" stop-color="#dce5ee"/></linearGradient>
+    <linearGradient id="snowpeak" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6eef6"/><stop offset="1" stop-color="#c3d3e3"/></linearGradient></defs>`;
+}
+// 가장자리가 제각각인 둥근 눈 덩어리 (path d). R: 0~1 난수 함수, flat: 아랫면을 얼마나 납작하게 할지
+function snowBlob(x, y, rx, ry, R, flat = .8) {
+  const N = 12, p = [], f = v => v.toFixed(1), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, k = (.74 + R(i) * .4) * (Math.sin(a) > 0 ? flat : 1); p.push([x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k]); }
+  const s = mid(p[N - 1], p[0]); let d = `M${f(s[0])} ${f(s[1])}`;
+  for (let i = 0; i < N; i++) { const q = mid(p[i], p[(i + 1) % N]); d += ` Q${f(p[i][0])} ${f(p[i][1])} ${f(q[0])} ${f(q[1])}`; }
+  return d + ' Z';
+}
+// 물건 위에 소복이 얹힌 눈: x0~x1의 윗면 y에 두께 h. 윗면은 울퉁불퉁, 아래 가장자리는 군데군데 흘러내림
+function snowCap(x0, x1, y, h, R) {
+  const f = v => v.toFixed(1), w = x1 - x0, N = Math.max(2, Math.round(w / (h * 4.5))), X = i => x0 + w * i / N, E = i => y - h * (.3 + R(i + 60) * .15);
+  // 윗면: 칸마다 둥근 눈 덩이 하나 (사이는 살짝 꺼짐)
+  let d = `M${f(x0 - h * .25)} ${f(y + h * .35)} Q${f(x0 - h * .2)} ${f(E(0))} ${f(X(0))} ${f(E(0))}`;
+  for (let i = 0; i < N; i++) d += ` Q${f((X(i) + X(i + 1)) / 2)} ${f(y - h * (.62 + R(i) * .4))} ${f(X(i + 1))} ${f(E(i + 1))}`;
+  d += ` Q${f(x1 + h * .2)} ${f(E(N))} ${f(x1 + h * .25)} ${f(y + h * .35)}`;
+  // 아랫면: 군데군데 흘러내린 눈
+  for (let i = N; i > 0; i--) d += ` Q${f((X(i) + X(i - 1)) / 2)} ${f(y + h * (.4 + R(i + 40) * .7))} ${f(X(i - 1))} ${f(y + h * .3)}`;
+  return `<path d="${d} Z" fill="#9db1c6" opacity=".35" transform="translate(0 ${f(h * .3)})"/><path d="${d} Z" fill="url(#snowcap)"/>`;
+}
+// 풀밭 위에 내린 눈: 옅은 흰 막 → 멀리는 얇고 길게 이어진 눈, 가까울수록 큼직한 눈더미(푸른 그늘·햇빛 받는 윗면) → 반짝이는 눈. top: 풀밭이 시작되는 y
 function snowCover(W, H, top, sd, u = H / 480, sx = 1) {
-  const n1 = v => +v.toFixed(1), R = i => prand(sd + i + 31000);
-  let g = `<defs><linearGradient id="snowfade" x2="0" y2="1"><stop offset="0" stop-color="#f4f8fc" stop-opacity=".55"/><stop offset=".35" stop-color="#eef4fa" stop-opacity=".32"/><stop offset="1" stop-color="#e8f0f8" stop-opacity=".26"/></linearGradient></defs>
-    <rect y="${n1(top)}" width="${W}" height="${n1(H - top)}" fill="url(#snowfade)"/>`;
-  for (let i = 0; i < 64; i++) {
-    const y = top + (H - top) * Math.pow(R(i), .8), k = .35 + (y / H - .35) * 1.6, x = R(i + 100) * W;
-    const rx = (22 + R(i + 200) * 64) * k * sx, ry = (2.6 + R(i + 300) * 6) * k * u;
-    g += `<ellipse cx="${n1(x + rx * .06)}" cy="${n1(y + ry * .35)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="#b9cadb" opacity=".45"/>`
-      + `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx * .97)}" ry="${n1(ry * .9)}" fill="#f6f9fc" opacity="${(.72 + R(i + 400) * .2).toFixed(2)}"/>`
-      + `<ellipse cx="${n1(x - rx * .25)}" cy="${n1(y - ry * .3)}" rx="${n1(rx * .45)}" ry="${n1(ry * .3)}" fill="#fff" opacity=".8"/>`;
+  const n1 = v => +v.toFixed(1), R = i => prand(sd + i + 31000), fz = (H - top) * .2;
+  let g = snowDefs() + `<rect y="${n1(top)}" width="${W}" height="${n1(H - top)}" fill="url(#snowfade)"/>`;
+  for (let i = 0; i < 48; i++) {   // 멀리 있는 풀밭: 원근 때문에 얇고 길게 보임
+    const y = top + fz * R(i + 50), k = .45 + (y - top) / fz * .35;
+    g += `<path d="${snowBlob(R(i + 60) * W, y, (34 + R(i + 70) * 96) * sx * k, (1.3 + R(i + 80) * 2.2) * u * k, j => R(i * 13 + j + 90), .9)}" fill="#f6f9fc" opacity="${(.62 + R(i + 85) * .3).toFixed(2)}"/>`;
   }
-  for (let i = 0; i < Math.round(W / 5); i++) {   // 풀 사이사이의 작은 눈
+  for (let i = 0; i < 80; i++) {   // 가까울수록 큼직한 눈더미
+    const y = top + fz * .6 + (H - top - fz * .6) * Math.pow(R(i), .85), k = .35 + (y / H - .35) * 1.7, x = R(i + 100) * W;
+    const rx = (18 + R(i + 200) * 62) * k * sx, ry = (3 + R(i + 300) * 6.5) * k * u, f = j => R(i * 17 + j + 1000);
+    g += `<path d="${snowBlob(x + rx * .04, y + ry * .4, rx * 1.02, ry * .95, f)}" fill="#8ea5be" opacity=".3"/>`
+      + `<path d="${snowBlob(x, y, rx, ry, f)}" fill="url(#snowbody)"/>`
+      + `<path d="${snowBlob(x - rx * .2, y - ry * .3, rx * .48, ry * .36, j => R(i * 17 + j + 1500))}" fill="#fff" opacity=".8"/>`;
+  }
+  for (let i = 0; i < Math.round(W / 7); i++) {   // 풀 사이사이의 작은 눈
     const y = top + (H - top) * R(i + 600);
-    g += `<circle cx="${n1(R(i + 700) * W)}" cy="${n1(y)}" r="${n1((.6 + R(i + 800) * 1.1) * (.5 + y / H))}" fill="#fff" opacity=".85"/>`;
+    g += `<circle cx="${n1(R(i + 700) * W)}" cy="${n1(y)}" r="${n1((.5 + R(i + 800) * 1) * (.5 + y / H))}" fill="#fff" opacity=".85"/>`;
+  }
+  for (let i = 0; i < 26; i++) {   // 햇빛에 반짝이는 눈
+    const x = R(i + 900) * W, y = top + fz + (H - top - fz) * R(i + 950), s = (1.4 + R(i + 980) * 2.2) * (.4 + y / H) * u;
+    g += `<path d="M${n1(x - s)} ${n1(y)} H${n1(x + s)} M${n1(x)} ${n1(y - s)} V${n1(y + s)}" stroke="#fff" stroke-width="${n1(.35 * u)}" opacity=".95"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(s * .3)}" fill="#fff"/>`;
+  }
+  return g;
+}
+// 길게 이어진 물건(울타리·돌담) 밑동에 바람이 몰아 쌓은 눈
+function snowDrift(x0, x1, y, h, step, R) {
+  let g = '';
+  for (let i = 0, x = x0; x < x1 + step; i++, x += step) {
+    const rx = step * (.75 + R(i) * .5), ry = h * (.7 + R(i + 50) * .5), f = j => R(i * 13 + j + 100);
+    g += `<path d="${snowBlob(x, y + ry * .25, rx, ry, f, .45)}" fill="#8ea5be" opacity=".28"/><path d="${snowBlob(x, y, rx, ry, f, .45)}" fill="url(#snowbody)"/>`;
   }
   return g;
 }
@@ -1863,6 +1906,19 @@ function artPasture() {
   const far = seo ? t => 14 + peak(t, .5, .3, 66) + peak(t, .5, .05, 8) : t => 12 + peak(t, .34, .13, 34) + peak(t, .78, .2, 62) + peak(t, .64, .06, 10);
   const mid = t => 4 + peak(t, .08, .17, 34) + peak(t, .55, .16, seo ? 22 : 30) + peak(t, .95, .16, 38) + Math.sin(t * 21) * 2;
   const near = t => -8 + peak(t, 0, .2, 26) + peak(t, .42, .2, 13) + peak(t, .85, .22, 17);
+  // 겨울: 먼 산꼭대기에 쌓인 눈(골짜기를 따라 길게 흘러내림), 가까운 능선은 하얗게 서리 내린 듯
+  let peakSnow = '', ridgeFrost = k => '';
+  if (snowy) {
+    const line = seo ? 44 : 38;
+    const gul = Array.from({ length: 7 }, (_, j) => [.3 + prand(sd + j + 3600) * .6, .0025 + prand(sd + j + 3620) * .004, 5 + prand(sd + j + 3640) * 11]);   // 골짜기: 위치·폭·깊이
+    let d = `M0 0 H${W}`;
+    for (let i = 200; i >= 0; i--) {
+      const t = i / 200, dy = 2.2 * Math.sin(t * 41 + 1) + 1.4 * Math.sin(t * 97) + gul.reduce((v, [c, w, h]) => v + h * Math.exp(-(((t - c) / w) ** 2)), 0);
+      d += ` L${n1(W * t)} ${n1(hz - (line - dy) * u)}`;
+    }
+    peakSnow = `<clipPath id="pfarclip">${ridge(far, seo ? 1.4 : 3, sd + 3000, '#fff')}</clipPath><path d="${d} Z" fill="url(#snowpeak)" clip-path="url(#pfarclip)"/>`;
+    ridgeFrost = k => k ? `<g opacity=".4">${ridge(near, .6, sd + 3400, '#eef3f8')}</g>` : `<g opacity=".3">${ridge(mid, 2, sd + 3200, '#e9f0f6')}</g>`;
+  }
   // 산비탈의 밝은 풀밭과 숲
   let slopes = '', woods = '';
   for (let i = 0; i < 70; i++) {
@@ -1873,6 +1929,7 @@ function artPasture() {
     let s = `<ellipse cx="${n1(x + r * .3)}" cy="${n1(y + r * .1)}" rx="${n1(r * 1.15)}" ry="${n1(r * .2)}" fill="#24401c" opacity=".35"/><path d="M${n1(x)} ${n1(y)} v${n1(-r * .7)}" stroke="#4d3d2a" stroke-width="${n1(r * .2)}"/>`;
     const pal = leafPal(['#2c4d25', '#35592a', '#41692f', '#4f7a36', '#618a3f'], i + sd);
     for (let k = 0; k < 9; k++) s += `<ellipse cx="${n1(x + (prand(i * 9 + k + sd) - .5) * r * 1.5)}" cy="${n1(y - r * (.65 + prand(i * 9 + k + sd + 70) * .75) - k * r * .03)}" rx="${n1(r * (.5 - k * .03))}" ry="${n1(r * (.36 - k * .02))}" fill="${pal[Math.min(4, Math.floor(k / 2))]}"/>`;
+    if (snowy) s += `<ellipse cx="${n1(x - r * .12)}" cy="${n1(y - r * 1.5)}" rx="${n1(r * .52)}" ry="${n1(r * .17)}" fill="#f4f8fb" opacity=".92"/><ellipse cx="${n1(x + r * .38)}" cy="${n1(y - r * 1.12)}" rx="${n1(r * .3)}" ry="${n1(r * .11)}" fill="#eef3f8" opacity=".85"/><ellipse cx="${n1(x - r * .5)}" cy="${n1(y - r * .98)}" rx="${n1(r * .26)}" ry="${n1(r * .1)}" fill="#eef3f8" opacity=".8"/>`;   // 겨울: 우듬지에 얹힌 눈
     return s;
   };
   for (let i = 0; i < 34; i++) {
@@ -1884,6 +1941,7 @@ function artPasture() {
     const t = .2 + i / 26 * .52 + r * .008, x = t * W, y = hz - near(t) * u + (7 + r * 5.5) * u, q = (2.6 + r * .5) * u;
     const pal = leafPal(['#2f6a2f', '#3a7533', '#4a853b', '#5d9645', '#79ad5b'], r * 26 + i);
     orchard += `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(q * 1.15 * sx)}" ry="${n1(q)}" fill="${pal[0]}"/><ellipse cx="${n1(x - q * .2)}" cy="${n1(y - q * .35)}" rx="${n1(q * .6 * sx)}" ry="${n1(q * .4)}" fill="${pal[3]}"/><circle cx="${n1(x + q * .3)}" cy="${n1(y + q * .1)}" r="${n1(.8 * u)}" fill="#ff9a2a"/><circle cx="${n1(x - q * .4)}" cy="${n1(y + q * .3)}" r="${n1(.7 * u)}" fill="#ff9a2a"/>`;
+    if (snowy) orchard += `<ellipse cx="${n1(x - q * .1)}" cy="${n1(y - q * .62)}" rx="${n1(q * .85 * sx)}" ry="${n1(q * .28)}" fill="#f4f8fb" opacity=".9"/>`;
   }
   // 멀리서 풀을 뜯는 소
   let cows = '';
@@ -1918,29 +1976,39 @@ function artPasture() {
     for (let k = 0; k < 5; k++) { const dx = (k - 2) * 4 * sx + prand(sd + i * 5 + k) * 3, h = (20 + prand(sd + i * 5 + k + 40) * 12) * u; silver += `<path d="M${n1(x)} ${n1(y)} Q${n1(x + dx * .3)} ${n1(y - h * .6)} ${n1(x + dx)} ${n1(y - h)}" stroke="#a89f62" stroke-width="1" fill="none"/><path d="M${n1(x + dx * .75)} ${n1(y - h * .72)} Q${n1(x + dx)} ${n1(y - h)} ${n1(x + dx * 1.5 + 2)} ${n1(y - h * 1.08)}" stroke="#f1e8cf" stroke-width="${n1(2.6 * Math.max(.7, sx))}" fill="none" stroke-linecap="round" opacity=".9"/>`; }
   }
   // 비바람에 바랜 나무 울타리
+  let postSnow = '';
   let fence = `<rect y="${n1(H * .517)}" width="${W}" height="${n1(4 * u)}" fill="#25401a" opacity=".25"/>`;
   [.449, .47, .491].forEach((y, r) => { fence += `<rect y="${n1(H * y)}" width="${W}" height="${n1(5 * u)}" fill="#8b7963"/><rect y="${n1(H * y)}" width="${W}" height="${n1(1.3 * u)}" fill="#c9b99d"/><rect y="${n1(H * y + 3.9 * u)}" width="${W}" height="${n1(1.1 * u)}" fill="#4f4232"/>`; for (let i = 0; i < W / 60; i++) fence += `<path d="M${n1(prand(sd + i + r * 40 + 2100) * W)} ${n1(H * y + 2.6 * u)} h${n1(12 + prand(sd + i + 2200) * 22)}" stroke="#5f503e" stroke-width=".7" opacity=".7"/>`; });
-  for (let x = W * .01, i = 0; x < W; x += Math.max(26, 46 * sx), i++) { const w = Math.max(4, 7 * sx), t = H * .437 + prand(sd + i + 2300) * 3; fence += `<rect x="${n1(x)}" y="${n1(t)}" width="${n1(w)}" height="${n1(H * .521 - t)}" rx="1.5" fill="url(#ppost)"/><ellipse cx="${n1(x + w / 2)}" cy="${n1(t + .6)}" rx="${n1(w / 2)}" ry="1.4" fill="#cdbfa6"/>`; }
+  for (let x = W * .01, i = 0; x < W; x += Math.max(26, 46 * sx), i++) { const w = Math.max(4, 7 * sx), t = H * .437 + prand(sd + i + 2300) * 3; fence += `<rect x="${n1(x)}" y="${n1(t)}" width="${n1(w)}" height="${n1(H * .521 - t)}" rx="1.5" fill="url(#ppost)"/><ellipse cx="${n1(x + w / 2)}" cy="${n1(t + .6)}" rx="${n1(w / 2)}" ry="1.4" fill="#cdbfa6"/>`; if (snowy) postSnow += snowCap(x - .6, x + w + .6, t, 2.4 * u, j => prand(sd + i * 7 + j + 4100)); }
+  const fenceSnow = snowy ? [.449, .47, .491].map((y, r) => snowCap(-4, W + 4, H * y + .3 * u, 1.5 * u, j => prand(sd + r * 300 + j + 4600))).join('') + postSnow + snowDrift(-20, W + 20, H * .523, 5 * u, 40 * sx, j => prand(sd + j + 4500)) : '';
   // 마구간: 바랜 붉은 판자벽과 녹슨 함석지붕, 곡식 저장탑, 풍차
   const bw = W * .16, bh = H * .172, bx = W * .77, by = H * .288;
   let planks = '', tin = '';
   for (let i = 0; i < 20; i++) planks += `<path d="M${8 + i * 7.6} 42 V100" stroke="${i % 3 ? '#6b2a1f' : '#c46a52'}" stroke-width="${i % 3 ? 1 : .8}" opacity=".6"/>`;
   for (let i = 0; i < 17; i++) tin += `<path d="M${52 + i * 5.2} 8 L${30 + i * 8.2} 45" stroke="${i % 4 === 1 ? '#a5603a' : '#6e7478'}" stroke-width="${i % 4 === 1 ? 3 : 1}" opacity="${i % 4 === 1 ? .45 : .6}"/>`;
-  const silo = `<g transform="translate(${n1(bx - 22 * sx)} ${n1(by - 22 * u)}) scale(${n1(Math.max(.7, sx))} ${u.toFixed(2)})"><rect x="0" y="12" width="22" height="80" fill="url(#psilo)"/><path d="M0 13 Q11 -8 22 13 Z" fill="#cfd5d8"/><path d="M11 2 V13 M5 5 L3 13 M17 5 L19 13" stroke="#8c959a" stroke-width=".8"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M0 ${18 + i * 11} h22" stroke="#8e8a80" stroke-width=".8" opacity=".7"/>`).join('')}</g>`;
+  const silo = `<g transform="translate(${n1(bx - 22 * sx)} ${n1(by - 22 * u)}) scale(${n1(Math.max(.7, sx))} ${u.toFixed(2)})"><rect x="0" y="12" width="22" height="80" fill="url(#psilo)"/><path d="M0 13 Q11 -8 22 13 Z" fill="#cfd5d8"/>${snowy ? '<path d="M-1.2 13.6 Q11 -9.5 23.2 13.6 Q19 16.4 15 14.6 Q11 17 7 14.6 Q3 16.4 -1.2 13.6 Z" fill="url(#snowcap)"/>' : ''}<path d="M11 2 V13 M5 5 L3 13 M17 5 L19 13" stroke="#8c959a" stroke-width=".8"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M0 ${18 + i * 11} h22" stroke="#8e8a80" stroke-width=".8" opacity=".7"/>`).join('')}</g>`;
   const mx = W * .962, my = H * .4, mill = `<g transform="translate(${n1(mx)} ${n1(my)}) scale(${u.toFixed(2)})" stroke="#7d8589" fill="none"><path d="M-7 0 L-1 -54 M7 0 L1 -54 M-6 -12 H6 M-5 -25 H5 M-3 -39 H3 M-6 -12 L4 -25 M5 -25 L-3 -39" stroke-width="1.1"/><path d="M0 -56 H14 L20 -61 V-51 L14 -56" fill="#a9b1b5" stroke-width=".8"/><g transform="translate(0 -56)"><g class="mill">${Array.from({ length: 12 }, (_, i) => `<path d="M0 0 L-2 -11 H2 Z" transform="rotate(${i * 30})" fill="#b9c1c4" stroke-width=".4"/>`).join('')}<circle r="1.8" fill="#5f686c"/></g></g></g>`;
+  // 겨울: 함석지붕을 덮은 눈과 처마 끝 고드름 (마구간 viewBox 160x100 기준)
+  let barnSnow = '';
+  if (snowy) {
+    barnSnow = '<path d="M44 5 Q80 -6 116 5 L141 21 L163 45.5 Q156 49 149 46 Q142 50.5 135 46.5 Q126 49.5 118 46.4 Q108 50 99 46.6 Q90 49.6 80 46.4 Q70 50 61 46.6 Q52 49.6 43 46.3 Q33 50.4 25 46.6 Q15 49.3 7 46.2 Q1 48.8 -3 45.5 L19 21 Z" fill="url(#snowcap)"/>'
+      + [60, 80, 100].map(x => `<path d="M${x} 1 L${x - 22 + (x - 80) * .4} 44" stroke="#c6d3e1" stroke-width=".8" opacity=".7"/>`).join('')
+      + '<path d="M20 22 Q80 17 140 22" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"/>';
+    for (let i = 0; i < 13; i++) { const x = 6 + i * 12 + prand(sd + i + 4300) * 5, l = 3 + prand(sd + i + 4350) * 6; barnSnow += `<path d="M${n1(x - 1.1)} 49.6 L${n1(x + 1.1)} 49.6 L${n1(x)} ${n1(49.6 + l)} Z" fill="#eaf3fb" opacity=".92"/>`; }
+  }
   const barn = `<ellipse cx="${n1(bx + bw * .5)}" cy="${n1(by + bh)}" rx="${n1(bw * .6)}" ry="${n1(5 * u)}" fill="#1f3516" opacity=".45"/>
     <svg x="${n1(bx)}" y="${n1(by)}" width="${n1(bw)}" height="${n1(bh)}" viewBox="0 0 160 100" preserveAspectRatio="none" overflow="visible">
       <path d="M6 44 L30 16 L80 2 L130 16 L154 44 V100 H6 Z" fill="url(#pbarn)"/>${planks}
-      <path d="M46 6 Q80 -4 114 6 L140 22 L162 47 H-2 L20 22 Z" fill="url(#ptin)"/>${tin}<path d="M-2 47 H162 V50 H-2 Z" fill="#3b2a22" opacity=".65"/><path d="M20 22 H140" stroke="#e1e5e6" stroke-width="1.4" opacity=".7"/>
+      <path d="M46 6 Q80 -4 114 6 L140 22 L162 47 H-2 L20 22 Z" fill="url(#ptin)"/>${tin}${barnSnow}<path d="M-2 47 H162 V50 H-2 Z" fill="#3b2a22" opacity=".65"/><path d="M20 22 H140" stroke="#e1e5e6" stroke-width="1.4" opacity=".7"/>
       <rect x="60" y="60" width="40" height="40" fill="#35190f"/><rect x="62" y="62" width="36" height="38" fill="#7d3425"/><path d="M62 62 L98 100 M98 62 L62 100 M62 62 H98 V100 H62 Z M80 62 V100" stroke="#e6d9c4" stroke-width="2.6" fill="none"/>
       ${[18, 118].map(x => `<rect x="${x}" y="62" width="24" height="17" fill="#2b343a"/><path d="M${x} 62 h24 v17 h-24 Z M${x + 12} 62 v17 M${x} 70.5 h24" stroke="#e6d9c4" stroke-width="2" fill="none"/><path d="M${x + 2} 77 l8 -13" stroke="#fff" stroke-width="2" opacity=".25"/>`).join('')}
       <rect x="6" y="92" width="54" height="8" fill="#3a241b" opacity=".5"/><rect x="100" y="92" width="54" height="8" fill="#3a241b" opacity=".5"/></svg>`;
   // 둥글게 만 건초 더미
-  const bale = (x, y, r) => `<ellipse cx="${n1(x)}" cy="${n1(y + r * .75)}" rx="${n1(r * 1.5)}" ry="${n1(r * .25)}" fill="#23401a" opacity=".4"/><rect x="${n1(x - r * .1)}" y="${n1(y - r * .85)}" width="${n1(r * 1.3)}" height="${n1(r * 1.7)}" rx="${n1(r * .35)}" fill="#b4924a"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * .75)}" ry="${n1(r * .88)}" fill="#dcbf74"/>${[.6, .38, .16].map(k => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * .75 * k)}" ry="${n1(r * .88 * k)}" fill="none" stroke="#9c7c3a" stroke-width=".9"/>`).join('')}`;
+  const bale = (x, y, r) => `<ellipse cx="${n1(x)}" cy="${n1(y + r * .75)}" rx="${n1(r * 1.5)}" ry="${n1(r * .25)}" fill="#23401a" opacity=".4"/><rect x="${n1(x - r * .1)}" y="${n1(y - r * .85)}" width="${n1(r * 1.3)}" height="${n1(r * 1.7)}" rx="${n1(r * .35)}" fill="#b4924a"/><ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * .75)}" ry="${n1(r * .88)}" fill="#dcbf74"/>${[.6, .38, .16].map(k => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(r * .75 * k)}" ry="${n1(r * .88 * k)}" fill="none" stroke="#9c7c3a" stroke-width=".9"/>`).join('')}${snowy ? snowCap(x - r * .82, x + r * 1.22, y - r * .84, r * .45, j => prand(Math.round(x) + j * 7)) : ''}`;
   // 흙길: 마구간 문 앞 → 오른쪽 계단 → 앞마당
   const P = (x, y) => `${n1(W * x / 100)} ${n1(H * y / 100)}`;
   const path = `<path d="M${P(82.5, 45.8)} L${P(87.5, 45.8)} Q${P(86, 53)} ${P(75, 60)} L${P(65, 60)} Q${P(80, 53)} ${P(82.5, 45.8)} Z M${P(65, 67)} H${n1(W * .75)} Q${P(72, 82)} ${P(58, 100)} L${P(40, 100)} Q${P(64, 82)} ${P(65, 67)} Z" fill="url(#pdirt)"/>`;
-  const road = dirtRoad(W, H, 0, W, sd + 2800, 'url(#proad)');   // 1층: 동서로 잇는 흙길 (화면 양 끝까지)
+  const road = dirtRoad(W, H, 0, W, sd + 2800, 'url(#proad)') + (snowy ? dirtRoad(W, H, 0, W, sd + 2800, 'url(#snowroad)') : '');   // 겨울: 눈 덮인 길 위로 바퀴 자국과 흙이 드러남   // 1층: 동서로 잇는 흙길 (화면 양 끝까지)
   let stones = '';
   for (let i = 0; i < 46; i++) { const v = prand(sd + i + 2400), y = 69 + v * 30, c = 70 - v * v * 21; stones += `<ellipse cx="${n1(W * (c + (prand(sd + i + 2500) - .5) * (9 + v * 7)) / 100)}" cy="${n1(H * y / 100)}" rx="${n1(1.2 + prand(sd + i + 2600) * 2.2)}" ry="${n1(.8 + prand(sd + i + 2700))}" fill="${i % 2 ? '#8d7a5b' : '#d9caa6'}" opacity=".75"/>`; }
   // 라산이네 오두막(제주시 중산간)의 전등을 끄고 나왔으면 마구간 창문에 불이 켜지지 않음
@@ -1958,11 +2026,11 @@ function artPasture() {
     <linearGradient id="proad" x2="0" y2="1"><stop offset="0" stop-color="#c9b083"/><stop offset=".5" stop-color="#bfa577"/><stop offset="1" stop-color="#a88c60"/></linearGradient>
     <radialGradient id="pcloud" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".65" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <pattern id="pgrass" width="52" height="40" patternUnits="userSpaceOnUse">${Array.from({ length: 120 }, (_, i) => `<path d="M${n1(prand(i + 12900) * 51)} ${n1(4 + prand(i + 13000) * 35)} l${n1(prand(i + 13100) * 2 - 1)} -3.2" stroke="${['#4f7a2d', '#b4cb6c', '#648f39'][i % 3]}" stroke-width=".8" opacity=".55"/>`).join('')}</pattern></defs>
-    ${clouds}${ridge(far, seo ? 1.4 : 3, sd + 3000, 'url(#pfar)')}${ridge(mid, 2, sd + 3200, 'url(#pmid)')}${slopes}${ridge(near, .6, sd + 3400, 'url(#pnear)')}${orchard}${woods}
+    ${clouds}${ridge(far, seo ? 1.4 : 3, sd + 3000, 'url(#pfar)')}${peakSnow}${ridge(mid, 2, sd + 3200, 'url(#pmid)')}${ridgeFrost(0)}${slopes}${ridge(near, .6, sd + 3400, 'url(#pnear)')}${ridgeFrost(1)}${orchard}${woods}
     <path d="M0 ${n1(H * .37)} Q${n1(W * .3)} ${n1(H * .345)} ${n1(W * .55)} ${n1(H * .365)} T${W} ${n1(H * .36)} V${H} H0 Z" fill="url(#pmead)"/>${cows}${patches}
-    <rect y="${n1(H * .4)}" width="${W}" height="${n1(H * .6)}" fill="url(#pgrass)"/>${road}${path}${stones}${snowy ? snowCover(W, H, H * .365, sd, u, sx) : ''}
+    <rect y="${n1(H * .4)}" width="${W}" height="${n1(H * .6)}" fill="url(#pgrass)"/>${road}${snowy ? path + path.replace('url(#pdirt)', 'url(#snowroad)" opacity=".85') : path}${stones}${snowy ? snowCover(W, H, H * .365, sd, u, sx) : ''}
     ${seo ? '' : silo}${mill}${barn}${bale(W * .735, H * .445, 9 * u)}${bale(W * .752, H * .462, 11 * u)}
-    ${fence}${silver}${flowers}${tufts}</svg>`;
+    ${fence}${fenceSnow}${silver}${flowers}${tufts}</svg>`;
 }
 
 // 한라산 등산로의 나무 계단: 결이 있는 널판과 그늘진 앞면, 통나무 기둥에 맨 밧줄 (1000x720 기준)
@@ -2002,6 +2070,12 @@ function artWalls(stage) {
         x += sw;
       }
     }
+    if (snowyGround(stage)) {   // 겨울: 돌담 위에 소복이 쌓인 눈, 돌 틈에 낀 눈, 담 밑에 바람이 몰아 쌓은 눈
+      const R = j => prand(sd + j + 5200);
+      g += snowCap(-12, 1012, y0 + 4, 7, R);
+      for (let i = 0; i < 34; i++) g += `<ellipse cx="${(R(i + 300) * 1000).toFixed(1)}" cy="${(y0 + 8 + R(i + 400) * (h - 12)).toFixed(1)}" rx="${(3 + R(i + 500) * 6).toFixed(1)}" ry="${(1 + R(i + 600) * 1.4).toFixed(1)}" fill="#eef3f8" opacity=".85"/>`;
+      g += snowDrift(-20, 1020, y1 + 3, 6, 44, j => R(j + 800));
+    }
     // 계단 등산로: 위로 갈수록 살짝 좁아지는 돌계단과 양옆 밧줄 난간
     w.stairs.forEach(s => {
       const n = 5, sh = (h + 12) / n, cx = s * 10, half = STAIR_HW * 10;
@@ -2011,17 +2085,18 @@ function artWalls(stage) {
         const y = y0 - 6 + i * sh, a = hw(i + .5);
         g += `<rect x="${cx - a}" y="${y}" width="${a * 2}" height="${sh * .55}" fill="#e3cfa4"/>
               <rect x="${cx - a}" y="${y + sh * .55}" width="${a * 2}" height="${sh * .45}" fill="#9c7a4d"/>`;
+        if (snowyGround(stage)) g += `<path d="${snowBlob(cx - a * .62, y + sh * .2, a * .42, sh * .3, j => prand(n * 31 + i * 13 + j + cx), .6)}" fill="url(#snowcap)"/><path d="${snowBlob(cx + a * .62, y + sh * .2, a * .42, sh * .3, j => prand(n * 37 + i * 11 + j + cx), .6)}" fill="url(#snowcap)"/><ellipse cx="${cx}" cy="${y + sh * .28}" rx="${a * .22}" ry="${sh * .12}" fill="#f3f7fb" opacity=".45"/>`;   // 겨울: 디딤판 양옆의 눈, 가운데는 밟혀서 흙이 드러남
       }
       [-1, 1].forEach(d => {
         const tx = cx + d * (hw(0) + 3), bx = cx + d * (half + 4);
         g += `<path d="M${tx} ${y0 - 26} Q${(tx + bx) / 2} ${(y0 + y1) / 2 - 6} ${bx} ${y1 - 14}" stroke="#f0dfb0" stroke-width="3" fill="none"/>
               <rect x="${tx - 3}" y="${y0 - 30}" width="6" height="28" rx="2" fill="#6b4524"/>
-              <rect x="${bx - 3}" y="${y1 - 18}" width="6" height="28" rx="2" fill="#6b4524"/>`;
+              <rect x="${bx - 3}" y="${y1 - 18}" width="6" height="28" rx="2" fill="#6b4524"/>` + (snowyGround(stage) ? `<ellipse cx="${tx}" cy="${y0 - 30}" rx="4.6" ry="2.6" fill="#f4f8fb"/><ellipse cx="${bx}" cy="${y1 - 18}" rx="4.6" ry="2.6" fill="#f4f8fb"/>` : '');
       });
     });
     return g;
   });
-  return `<svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">${out.join('')}</svg>`;
+  return `<svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">${snowyGround(stage) ? snowDefs() : ''}${out.join('')}</svg>`;
 }
 
 // 성판악·붉은오름(한라산) 3층 양 끝의 현무암 돌담: 3층에서는 옆 지역으로 걸어 나갈 수 없음 (규칙은 inTopFloor·walk·navMove)
@@ -2372,9 +2447,14 @@ function leafyTree(k, fruit, fr = 4.2) {   // fr: 열매 반지름
     const t = Math.floor(i / 62 * 5), [a, b] = at(i), x = a - t * 1.3, y = b - t * 2.4, r = 11 - t * 1.75;
     leaves += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * .72)}" fill="${C[t]}" transform="rotate(${Math.round(prand(i + k + 14400) * 60 - 30)} ${n(x)} ${n(y)})"/>`;
   }
+  let snow = '';
+  if (snowyGround()) {   // 겨울 중산간: 잎 덩어리 윗면마다 얹힌 눈 (열매는 눈 위로 보임)
+    for (let j = 0; j < 7; j++) { const a = Math.PI * (1.1 + j * .133), x = 47 + Math.cos(a) * 31, y = 39 + Math.sin(a) * 25; snow += `<ellipse cx="${n(x)}" cy="${n(y + 1.8)}" rx="9" ry="3.4" fill="#9fb3c8" opacity=".45"/><ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(7.5 + prand(k * 31 + j + 15000) * 3)}" ry="3.1" fill="#f6f9fc"/>`; }
+    for (let j = 0; j < 7; j++) { const [x, y] = at(j + 200); snow += `<ellipse cx="${n(x - 1)}" cy="${n(y - 4)}" rx="${n(4 + prand(k * 37 + j + 15100) * 3)}" ry="1.8" fill="#eef3f8" opacity=".9"/>`; }
+  }
   if (fruit) for (let i = 0; i < 13; i++) { const [x, y] = at(i + 100); balls += `<circle cx="${n(x + .8)}" cy="${n(y + 1)}" r="${fr + .1}" fill="#14361a" opacity=".45"/><circle cx="${n(x)}" cy="${n(y)}" r="${fr}" fill="${fruit[0]}" stroke="${fruit[1]}" stroke-width=".6"/><circle cx="${n(x - 1.2)}" cy="${n(y - 1.3)}" r="1.5" fill="${fruit[2]}"/>`; }
   return `<svg viewBox="0 0 100 112" aria-hidden="true"><ellipse cx="53" cy="106" rx="34" ry="5" fill="#15260f" opacity=".35"/>
-    <path d="M43 108 Q47 92 45 70 L55 70 Q54 92 59 108 Q51 105 43 108 Z" fill="#5e4630"/><path d="M47 106 Q49 90 48 72" stroke="#a08462" stroke-width="2" fill="none"/><path d="M50 80 L34 60 M51 78 L68 58" stroke="#5e4630" stroke-width="4"/>${leaves}<g class="fruits">${balls}</g></svg>`;
+    <path d="M43 108 Q47 92 45 70 L55 70 Q54 92 59 108 Q51 105 43 108 Z" fill="#5e4630"/><path d="M47 106 Q49 90 48 72" stroke="#a08462" stroke-width="2" fill="none"/><path d="M50 80 L34 60 M51 78 L68 58" stroke="#5e4630" stroke-width="4"/>${leaves}${snow}<g class="fruits">${balls}</g></svg>`;
 }
 /* ---------------- 남원읍 과수원: 나무 10그루 (빨강 3 · 주황 4 · 노랑 3). 지나갈 수 없고, 주황색에서만 감귤을 땀 ---------------- */
 const ARRIVE = { [JUNGMUN]: { x: 50, y: 46 }, [NAMWON]: { x: 9, y: 70 }, [SEOGWIPO]: { x: 9, y: 85 } };   // 들어온 쪽에서 시작: 중문 입구는 위, 남원읍·서귀포 시내는 왼쪽
@@ -3796,7 +3876,7 @@ function artYard() {
   let wall = '';    // 텃밭 뒤 현무암 돌담
   for (let i = 0; i < 34; i++) { const x = 380 + i * 19 + R(i) * 6, y = 286 + R(i + 50) * 8; wall += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(11 + R(i + 90) * 4).toFixed(1)}" ry="${(9 + R(i + 130) * 3).toFixed(1)}" fill="${i % 3 ? '#3e3f42' : '#4b4c50'}"/>`; }
   for (let i = 0; i < 32; i++) { const x = 390 + i * 19.5 + R(i + 170) * 6, y = 270 + R(i + 210) * 6; wall += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(10 + R(i + 250) * 4).toFixed(1)}" ry="${(8 + R(i + 290) * 3).toFixed(1)}" fill="${i % 2 ? '#45464a' : '#38393c'}"/>`; }
-  const bed = (x0, x1, y, h) => `<path d="M${x0} ${y} H${x1} L${x1 + 14} ${y + h} H${x0 - 14} Z" fill="#6b4a2e"/><path d="M${x0 + 6} ${y + 4} H${x1 - 6} L${x1 + 6} ${y + h - 8} H${x0 - 6} Z" fill="#7a5235"/><path d="M${x0 - 14} ${y + h} H${x1 + 14}" stroke="#8a6a44" stroke-width="7"/>`;
+  const bed = (x0, x1, y, h) => `<path d="M${x0} ${y} H${x1} L${x1 + 14} ${y + h} H${x0 - 14} Z" fill="#6b4a2e"/><path d="M${x0 + 6} ${y + 4} H${x1 - 6} L${x1 + 6} ${y + h - 8} H${x0 - 6} Z" fill="#7a5235"/><path d="M${x0 - 14} ${y + h} H${x1 + 14}" stroke="#8a6a44" stroke-width="7"/>` + (snowyGround() ? `<path d="M${x0 + 6} ${y + 4} H${x1 - 6} L${x1 + 6} ${y + h - 8} H${x0 - 6} Z" fill="#eef3f8" opacity=".55"/>${snowCap(x0 - 16, x1 + 16, y + h - 3, 6, j => R(x0 + j * 3))}` : '');   // 겨울: 흙 위에 얇은 눈, 두둑 앞 널판에 쌓인 눈
   let crops = '';
   // 맨 뒤: 토마토 지지대와 빨간 토마토
   for (let i = 0; i < 9; i++) {
@@ -3823,7 +3903,7 @@ function artYard() {
     </defs>
     <!-- 멀리 한라산 능선과 오름 (위쪽 하늘은 비워 둠) -->
     <path d="M300 250 Q480 168 620 190 Q760 150 1000 214 V300 H300 Z" fill="#9db7c9" opacity=".85"/>
-    <path d="M300 268 Q420 226 540 250 Q640 222 760 246 Q880 228 1000 250 V310 H300 Z" fill="#7fa65a"/>
+    <path d="M300 268 Q420 226 540 250 Q640 222 760 246 Q880 228 1000 250 V310 H300 Z" fill="#7fa65a"/>${snowyGround() ? '<path d="M300 268 Q420 226 540 250 Q640 222 760 246 Q880 228 1000 250 V310 H300 Z" fill="#eef3f8" opacity=".45"/>' : ''}
     <!-- 잔디 마당 -->
     <rect y="280" width="1000" height="440" fill="url(#ydgrass)"/>${snowyGround() ? snowCover(1000, 720, 282, 33000, 1.5) : ''}
     ${wall}
@@ -3832,16 +3912,16 @@ function artYard() {
     ${crops}
     ${scare}
     <!-- 앞쪽 흙길과 물뿌리개, 수확 바구니 -->
-    <path d="M372 470 Q620 452 1000 470 V520 Q640 500 372 520 Z" fill="#c9a878" opacity=".7"/>
+    <path d="M372 470 Q620 452 1000 470 V520 Q640 500 372 520 Z" fill="#c9a878" opacity=".7"/>${snowyGround() ? '<path d="M372 470 Q620 452 1000 470 V520 Q640 500 372 520 Z" fill="#eef3f8" opacity=".6"/><path d="M380 490 Q640 474 1000 488 M380 504 Q640 488 1000 502" stroke="#b39b78" stroke-width="3" fill="none" opacity=".5"/>' : ''}
     <path d="M800 486 h34 l6 -24 h-46 Z" fill="#4a8fc4"/><path d="M834 470 l26 -16" stroke="#4a8fc4" stroke-width="5"/><path d="M804 462 q12 -16 24 0" stroke="#4a8fc4" stroke-width="4" fill="none"/>
     <path d="M690 486 h60 l-6 -26 h-48 Z" fill="#c49a5c"/><circle cx="706" cy="456" r="9" fill="#e0412f"/><circle cx="724" cy="452" r="10" fill="#9bce66"/><circle cx="738" cy="458" r="8" fill="#e85a3c"/>
     <!-- 오두막 바깥벽 (왼쪽): 처마, 통나무벽, 돌 굴뚝, 창문, 뒷문, 장작 -->
-    <path d="M0 40 H404 L372 84 H0 Z" fill="#5a3418"/><path d="M0 84 H372" stroke="#3b210e" stroke-width="6"/>
+    <path d="M0 40 H404 L372 84 H0 Z" fill="#5a3418"/><path d="M0 84 H372" stroke="#3b210e" stroke-width="6"/>${snowyGround() ? snowCap(-6, 408, 41, 11, j => R(j + 900)) : ''}
     ${logs}
     ${stones}<rect x="240" y="0" width="90" height="8" fill="#6f7175"/>
     <rect x="34" y="140" width="130" height="104" rx="6" fill="#ffe7a8" stroke="#4e3018" stroke-width="10"/>
     <ellipse cx="99" cy="192" rx="80" ry="64" fill="url(#ydglow)"/>
-    <path d="M99 140 V244 M34 192 H164" stroke="#4e3018" stroke-width="7"/><rect x="26" y="244" width="146" height="10" rx="2" fill="#6b3f1e"/>
+    <path d="M99 140 V244 M34 192 H164" stroke="#4e3018" stroke-width="7"/><rect x="26" y="244" width="146" height="10" rx="2" fill="#6b3f1e"/>${snowyGround() ? snowCap(24, 174, 245, 6, j => R(j + 960)) : ''}
     <rect x="182" y="226" width="62" height="214" rx="5" fill="#5a3418" stroke="#3b210e" stroke-width="6"/>
     <path d="M202 230 V436 M222 230 V436" stroke="#4a2a12" stroke-width="3"/><circle cx="232" cy="336" r="5" fill="#e3b04b"/>
     <rect x="172" y="436" width="84" height="14" rx="5" fill="#8d8f93"/>
