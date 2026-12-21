@@ -742,7 +742,7 @@
     <h2 id="endMsg"></h2>
     <div class="stats" id="endStats"></div>
     <div class="dogam" id="endDogam"></div>
-    <div class="modal-actions"><button class="btn-primary" id="retryBtn">🔁 한번 더 도전</button></div>
+    <div class="modal-actions"><button class="btn-primary" id="retryBtn">🔁 한번 더 도전(Space)</button></div>
   </div>
 </div>
 
@@ -4794,9 +4794,9 @@ document.addEventListener('keydown', e => {
     if (['Tab', 'Enter', ' ', 'Escape'].includes(e.key) || isAlt(e)) e.preventDefault();
     return;
   }
-  if (e.code === 'Space' && !combo) {   // 스페이스 바: 열린 창의 '(Space)' 버튼 누르기 (2배속 켜기 · 끝내기 · 빵집 사기)
+  if (e.code === 'Space' && !combo) {   // 스페이스 바: 열린 창의 '(Space)' 버튼 누르기 (2배속 켜기 · 끝내기 · 빵집 사기 · 한번 더 도전)
     const open = id => $('#' + id).classList.contains('show');
-    const btn = open('quitModal') ? $('#endBtn') : open('fastModal') ? $('#fastYes') : open('bakeryModal') ? $('#bakeryBuy') : null;
+    const btn = open('endModal') ? $('#retryBtn') : open('quitModal') ? $('#endBtn') : open('fastModal') ? $('#fastYes') : open('bakeryModal') ? $('#bakeryBuy') : null;
     if (btn) {
       e.preventDefault();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 초점이 있던 다른 버튼이 함께 눌리지 않게
