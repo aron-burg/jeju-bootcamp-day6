@@ -1897,7 +1897,7 @@ function startGame(dongIdx) {
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
     coins: 0, bought: {}, sold: {}, buys: 0, gloveDay: -1,   // 코인, 지금 가진 물건, 판 물건, 점수가 되는 구매 횟수 (한 게임 동안만)
-    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, yumT: 0, yumAcc: 0, bakery: false, shopFrom: 0, cabinFrom: 2, lightOff: false, lightOffAt: {}, fast: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
+    clock: 0, kills: 0, scored: {}, food: {}, warmT: 0, yumT: 0, yumAcc: 0, bakery: false, quest: null, questTaken: -1, shopFrom: 0, cabinFrom: 2, lightOff: false, lightOffAt: {}, fast: false, wareFrom: 2, benchT: -1, shopArmed: true, shopShut: false, shopWarned: false, level: 1, exp: 0,   // 흐른 시간, 주운 몬스터 수, 점수에 넣은 상품 / 키우기: 음식 개수, 몸국 효과가 남은 시간, 들어온 상점
     talkDone: false,               // 해녀와의 대화 5번을 마쳤는지 (S.talk은 바다에 들어갈 때마다 0이 되므로 따로 기억)
     cheated: false,                // V키 두 번으로 건너뛰었는지 (점수 0점)
     bees: null,                    // 나무 둘레를 날고 있는 벌떼
@@ -4273,11 +4273,35 @@ function artFlower() {
     g += hydra(x - 22 * s, y - 80 * s, '#c9d7f2', .9 * s) + hydra(x + 24 * s, y - 78 * s, '#fbd3dc', .9 * s);
     return g + `<ellipse cx="${x}" cy="${y + 4}" rx="${34 * s}" ry="${7 * s}" fill="#000" opacity=".16"/><path d="M${x - 16 * s} ${y - 70 * s} q-30 ${34 * s} -8 ${70 * s} h${48 * s} q22 ${-36 * s} -8 ${-70 * s} Z" fill="${glaze}"/><path d="M${x - 10 * s} ${y - 62 * s} q-16 ${26 * s} -4 ${54 * s}" stroke="#ffffff55" stroke-width="${3 * s}" fill="none"/><rect x="${x - 17 * s}" y="${y - 74 * s}" width="${34 * s}" height="${6 * s}" rx="2" fill="#c9a24a"/>`;
   };
-  // 백년초(손바닥선인장): 흰 도자기 화분, 금빛 테
-  const pad = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})" fill="#4f8f3a" stroke="#3a6e2a" stroke-width="2"/><ellipse cx="${x - rx * .3}" cy="${y - ry * .2}" rx="${rx * .45}" ry="${ry * .55}" transform="rotate(${a} ${x} ${y})" fill="#6fb24f" opacity=".45"/>` + Array.from({ length: 5 }, (_, k) => `<circle cx="${f(x + (R(x + k) - .5) * rx)}" cy="${f(y + (R(y + k) - .5) * ry)}" r="1.6" fill="#d7e8bd"/>`).join('');
-  const yflow = (x, y) => `<g transform="translate(${x} ${y})">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-8" rx="5.5" ry="8.5" transform="rotate(${a})" fill="#ffd21f" stroke="#e7a800" stroke-width="1"/>`).join('')}<circle r="5" fill="#f3b400"/><circle r="2.6" fill="#c9e36a"/></g>`;
-  const cactus = pad(905, 560, 30, 52, 0) + pad(870, 512, 22, 36, -28) + pad(940, 505, 22, 36, 26) + pad(905, 470, 18, 30, 4) + yflow(870, 474) + yflow(942, 466) + yflow(905, 438)
-    + `<ellipse cx="905" cy="704" rx="66" ry="9" fill="#000" opacity=".15"/><path d="M852 612 h106 q-2 70 -20 92 h-66 q-18 -22 -20 -92 Z" fill="#f7f4ee" stroke="#d9d2c4" stroke-width="2"/><rect x="846" y="604" width="118" height="12" rx="5" fill="#c9a24a"/><path d="M864 626 q4 50 18 70" stroke="#ffffff" stroke-width="4" fill="none" opacity=".8"/>`;
+  // 백년초(손바닥선인장, 제주 해안의 선인장): 아래가 좁고 위가 넓은 납작한 마디가 이어지고, 마디 가장자리에서 노란 꽃과 붉은 열매가 남
+  // 마디는 밝은 쪽에서 어두운 쪽으로 바뀌는 초록에 가장자리 테, 줄지어 난 가시자리(흰 솜털과 짧은 가시)로 그림
+  const padPath = (w, h) => `M0 0 C${f(-w * .22)} ${f(-h * .08)} ${f(-w * .52)} ${f(-h * .42)} ${f(-w * .5)} ${f(-h * .7)} C${f(-w * .48)} ${f(-h * .95)} ${f(-w * .2)} ${f(-h * 1.02)} 0 ${f(-h * 1.02)} C${f(w * .2)} ${f(-h * 1.02)} ${f(w * .48)} ${f(-h * .95)} ${f(w * .5)} ${f(-h * .7)} C${f(w * .52)} ${f(-h * .42)} ${f(w * .22)} ${f(-h * .08)} 0 0 Z`;
+  const pad = (x, y, w, h, a, seed) => {
+    let ar = '';
+    for (let r = 1; r <= 5; r++) for (let c = -2; c <= 2; c++) {
+      const py = -h * (.12 + r * .16), half = w * .5 * Math.sin(Math.min(1, (r * .16 + .12) * 1.15) * Math.PI * .5) * .82, px = c * w * .19 + (r % 2 ? w * .095 : 0);
+      if (Math.abs(px) > half - 3) continue;
+      const k = seed * 31 + r * 7 + c, ang = R(k) * 360;
+      ar += `<g transform="translate(${f(px)} ${f(py)})"><circle r="1.7" fill="#efe6c6" opacity=".9"/><circle r=".9" fill="#a8894a"/>`
+        + [0, 1, 2].map(i => `<path d="M0 0 l${f(Math.cos((ang + i * 120) * Math.PI / 180) * 3.4)} ${f(Math.sin((ang + i * 120) * Math.PI / 180) * 3.4)}" stroke="#f5f0dc" stroke-width=".6" opacity=".85"/>`).join('') + '</g>';
+    }
+    return `<g transform="translate(${x} ${y}) rotate(${a})"><path d="${padPath(w, h)}" fill="url(#flPad)" stroke="#2f5a26" stroke-width="2.2"/>`
+      + `<path d="M${f(-w * .3)} ${f(-h * .25)} C${f(-w * .4)} ${f(-h * .55)} ${f(-w * .3)} ${f(-h * .85)} ${f(-w * .08)} ${f(-h * .95)}" stroke="#a9d98a" stroke-width="3" fill="none" opacity=".45"/>`
+      + `<path d="M${f(w * .38)} ${f(-h * .3)} C${f(w * .46)} ${f(-h * .6)} ${f(w * .36)} ${f(-h * .86)} ${f(w * .12)} ${f(-h * .97)}" stroke="#244a1d" stroke-width="3" fill="none" opacity=".35"/>` + ar + '</g>';
+  };
+  // 꽃: 마디 위 초록 씨방 위에 컵 모양으로 핀 노란 꽃잎 여러 겹, 주황 수술, 연두 암술머리
+  const yflow = (x, y, a = 0, s = 1) => {
+    const petal = (rot, len, col) => `<path d="M0 0 C-5 -4 -7 ${-len * .7} -3 ${-len} C-1 ${-len * 1.08} 1 ${-len * 1.08} 3 ${-len} C7 ${-len * .7} 5 -4 0 0 Z" transform="rotate(${rot})" fill="${col}" stroke="#d99a00" stroke-width=".6"/>`;
+    return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path d="M-5 14 C-7 6 -6 0 0 -1 C6 0 7 6 5 14 Z" fill="#5d9a45" stroke="#2f5a26" stroke-width="1"/><circle cx="-2" cy="7" r=".9" fill="#efe6c6"/><circle cx="2.5" cy="10" r=".9" fill="#efe6c6"/>`
+      + [-70, -45, -20, 20, 45, 70].map(r => petal(r, 15, '#f6c513')).join('') + [-34, -10, 10, 34].map(r => petal(r, 17, 'url(#flPetal)')).join('')
+      + `<ellipse cx="0" cy="-6" rx="7" ry="3.4" fill="#e0861c"/>` + [-5, -3, -1, 1, 3, 5].map(d => `<circle cx="${d}" cy="${-6 - Math.abs(d) * .2}" r="1.1" fill="#f7d14a"/>`).join('') + `<path d="M0 -6 V-12" stroke="#9cc24a" stroke-width="1.6"/><circle cx="0" cy="-12.5" r="2" fill="#b6d95a"/></g>`;
+  };
+  const fruit = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0 C-8 -2 -9 -16 -5 -22 C-2 -26 2 -26 5 -22 C9 -16 8 -2 0 0 Z" fill="url(#flFruit)" stroke="#5e1530" stroke-width="1"/><path d="M-4 -22 Q0 -25 4 -22" stroke="#3d0d1f" stroke-width="1.5" fill="none"/>${[[-3, -8], [3, -13], [-2, -17], [2, -5]].map(([px, py]) => `<circle cx="${px}" cy="${py}" r=".9" fill="#f1d9a8"/>`).join('')}</g>`;
+  const cactus = `<ellipse cx="905" cy="704" rx="66" ry="9" fill="#000" opacity=".15"/>`
+    + pad(905, 612, 62, 104, 0, 1) + pad(882, 520, 46, 78, -24, 2) + pad(930, 516, 48, 80, 22, 3) + pad(904, 512, 36, 62, 3, 4) + pad(856, 456, 30, 50, -38, 5)
+    + yflow(872, 448, -30, 1.15) + yflow(906, 446, 0, 1.2) + yflow(948, 450, 28, 1.1) + fruit(842, 410, -45) + fruit(932, 452, 30)
+    + `<path d="M852 612 h106 q-2 70 -20 92 h-66 q-18 -22 -20 -92 Z" fill="#f7f4ee" stroke="#d9d2c4" stroke-width="2"/><rect x="846" y="604" width="118" height="12" rx="5" fill="#c9a24a"/><path d="M864 626 q4 50 18 70" stroke="#ffffff" stroke-width="4" fill="none" opacity=".8"/>`
+    + `<ellipse cx="905" cy="606" rx="52" ry="5" fill="#6b4a2c"/>`;
   return `
   <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
     <defs>
@@ -4287,6 +4311,9 @@ function artFlower() {
       <linearGradient id="flGlass" x2="1" y2="1"><stop offset="0" stop-color="#e8f4f6" stop-opacity=".35"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#cfe6ea" stop-opacity=".3"/></linearGradient>
       <radialGradient id="flRose" cx=".4" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
       <radialGradient id="flGlow"><stop offset="0" stop-color="#fff3cf" stop-opacity=".75"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></radialGradient>
+      <linearGradient id="flPad" x2="1" y2=".3"><stop offset="0" stop-color="#7fbf5a"/><stop offset=".55" stop-color="#4f9a3c"/><stop offset="1" stop-color="#2f6b28"/></linearGradient>
+      <linearGradient id="flPetal" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#f2b705"/></linearGradient>
+      <linearGradient id="flFruit" x2="1" y2="1"><stop offset="0" stop-color="#d0336b"/><stop offset="1" stop-color="#7a1238"/></linearGradient>
     </defs>
     <!-- 벽: 짙은 세이지 + 은은한 세로 결, 위쪽 금빛 몰딩 -->
     <rect x="0" y="0" width="1000" height="440" fill="url(#flWall)"/>
@@ -4300,8 +4327,8 @@ function artFlower() {
     <ellipse cx="520" cy="610" rx="260" ry="62" fill="#b7a58a" opacity=".22"/><ellipse cx="520" cy="610" rx="244" ry="54" fill="none" stroke="#c9a24a" stroke-width="2" opacity=".45"/>
     <!-- 가게 이름판: 짙은 초록 판에 금빛 글자 -->
     <rect x="330" y="40" width="300" height="70" rx="8" fill="#1f3a30" stroke="url(#flBrass)" stroke-width="4"/>
-    <text x="480" y="66" font-size="12" text-anchor="middle" letter-spacing="6" fill="#c9a24a" font-family="Georgia,serif">BADANG FLEUR</text>
-    <text x="480" y="97" font-size="28" text-anchor="middle" font-weight="900" fill="#f1d58a" font-family="'Nanum Myeongjo','Noto Serif KR',Georgia,serif">바당 꽃집</text>
+    <text x="480" y="66" font-size="12" text-anchor="middle" letter-spacing="6" fill="#c9a24a" font-family="Georgia,serif">CONIPIN FLEUR</text>
+    <text x="480" y="97" font-size="28" text-anchor="middle" font-weight="900" fill="#f1d58a" font-family="'Nanum Myeongjo','Noto Serif KR',Georgia,serif">코니핀 꽃집</text>
     ${euca(334, 104, 46, -40)}${euca(626, 104, 46, 40)}${rose(338, 104, '#f4a6b8', .9)}${rose(622, 104, '#fbd3dc', .9)}
     <!-- 출입문 (왼쪽): 황동 틀 유리문 -->
     <rect x="38" y="196" width="124" height="248" rx="4" fill="url(#flBrass)"/>
@@ -4664,6 +4691,7 @@ function renderStage() {
       scene.appendChild(el);
     };
     add('npc', S.shopFrom === LUX ? '🤵<span class="npc-name">고급 상점 주인</span>' : '👨‍🌾<span class="npc-name">상점 주인</span>', 74, 46);
+    if (S.shopFrom === LUX && rpg()) scene.lastElementChild.onclick = e => { e.stopPropagation(); openLuxOwner(); };   // 키우기 고급 상점 주인: 퀘스트
     shopGoods().forEach(g => add('goods', `${g.icon}<span class="npc-name">${g.short || g.name}</span>`, ...(S.shopFrom === LUX && g.luxAt || g.at)));   // luxAt: 고급 상점 안의 자리
     const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = '밖으로 나가기';
     Object.assign(hs.style, { left: '3%', top: '31%', width: '13%', height: '33%' });
@@ -5448,6 +5476,59 @@ const SEASON_MSG = {
   autumn: '우리 동네와 중산간의 나무가 노랗고 갈색으로 물들었어요. 낮 5분 · 저녁 1분 · 밤 3분 · 아침 1분이에요.',
   winter: '해가 짧아져서 낮은 1분, 밤은 7분이에요. 제주시·서귀포 중산간의 풀밭에는 눈이 살짝 쌓였고, 중산간과 한라산에는 비 대신 눈이 내려요.',
 };
+/* ---------------- 키우기: 고급 상점 주인의 퀘스트 (백년초 꽃 20개) ---------------- */
+// 계절마다 한 번만 받을 수 있음 (S.questTaken = 받은 계절 번호). 진행 중(S.quest = 받은 계절 번호)에 계절이 바뀌면 저절로 취소되어 새 계절에 다시 받아야 함
+// 꽃 20개를 가진 채 고급 상점 주인을 누르면 완료: 꽃 20개를 내고 경험치 10(최고 레벨이면 10코인)과 녹차맛 초콜릿 20개(30개를 넘지 않을 만큼만)를 받음
+const QUEST = { need: 20, exp: 10, coins: 10, choco: 20 };
+const QUEST_TALK = '[퀘스트] 혹시 백년초라고 알고 있니? 그 꽃 20개를 구해서 나에게 전해주면 답례로 경험치 10점이랑 녹차 초콜릿 20개를 줄게.';
+function questOn() { return S.quest != null && S.quest === seasonNo(); }   // 이번 계절에 받은 퀘스트가 진행 중인지
+function questCancel() {   // 계절이 바뀌면 진행 중인 퀘스트를 취소. 취소했으면 말풍선에 덧붙일 글을 돌려줌
+  if (S.quest == null || S.quest === seasonNo()) return '';
+  S.quest = null;
+  return '<br>📜 진행 중이던 고급 상점 주인의 퀘스트가 취소됐어요. 새 계절에 다시 받아 주세요.';
+}
+function openLuxOwner() {   // 고급 상점 주인을 누름: 퀘스트 이야기 (상점 보기 버튼으로 가격표도 열 수 있음)
+  if (!canPlay() || S.stage !== SHOP || S.shopFrom !== LUX) return;
+  if (!rpg()) { openShop(); return; }
+  questCancel();
+  if (questOn() && (S.food.cflower || 0) >= QUEST.need) { questDone(); return; }
+  S.target = null; S.pending = null; held.clear(); if (els.target) els.target.style.display = 'none';
+  S.paused = true; bakeryMsg = '';
+  renderLuxOwner(); openModal('bakeryModal');
+}
+function renderLuxOwner(done) {
+  const btn = (id, txt, main) => `<button id="${id}"${main ? ' class="btn-primary"' : ''}>${txt}</button>`, have = S.food.cflower || 0;
+  $('#bakeryIcon').textContent = '🤵';
+  $('#bakeryTitle').textContent = '고급 상점 주인';
+  let note, acts = '';
+  if (done) { note = done; }
+  else if (questOn()) note = `"백년초 꽃 ${QUEST.need}개를 가져다주면 답례를 줄게."<br>📜 퀘스트 진행 중 · ${CFLOWER_ICON} 백년초 꽃 <b>${have}/${QUEST.need}개</b><br><small>계절이 바뀌면 퀘스트가 취소돼요</small>`;
+  else if (S.questTaken === seasonNo()) note = '"이번 계절에는 부탁할 일이 없단다. 다음 계절에 다시 와 주렴."<br><small>퀘스트는 계절마다 한 번만 받을 수 있어요</small>';
+  else { note = `"${QUEST_TALK}"<br><small>퀘스트는 계절마다 한 번만 받을 수 있고, 계절이 바뀌면 취소돼요</small>`; acts = btn('questTake', '📜 퀘스트 받기', true); }
+  $('#bakeryNote').innerHTML = note;
+  $('#bakeryActions').innerHTML = acts + btn('luxShop', '🛍️ 상점 보기', !acts) + btn('bakeryClose', '닫기(Esc)');
+  if ($('#questTake')) $('#questTake').onclick = () => {
+    S.quest = S.questTaken = seasonNo();
+    renderLuxOwner(`📜 퀘스트를 받았어요!<br>${CFLOWER_ICON} 백년초 꽃 ${QUEST.need}개를 모아서 고급 상점 주인을 다시 눌러 주세요.<br><small>서귀포 시내의 꽃집에서 살 수 있어요. 계절이 바뀌면 취소돼요</small>`);
+  };
+  $('#luxShop').onclick = () => { closeBakery(); openShop(); };
+  $('#bakeryClose').onclick = closeBakery;
+}
+function questDone() {   // 퀘스트 완료: 꽃을 내고 답례를 받음
+  S.food.cflower -= QUEST.need;
+  S.quest = null;
+  const choco = SHOP_ITEMS.find(g => g.id === 'choco'), give = Math.max(0, Math.min(QUEST.choco, choco.max - (S.food.choco || 0)));
+  S.food.choco = (S.food.choco || 0) + give;
+  let reward;
+  if (S.level >= LEVEL_MAX) { S.coins += QUEST.coins; reward = `${COIN_SVG} ${QUEST.coins}코인 (최고 레벨이라 경험치 대신)`; }
+  else reward = gainExp(QUEST.exp).replace(/^<br>/, '');
+  reward += `<br>${choco.icon} 녹차맛 초콜릿 ${give}개` + (give < QUEST.choco ? ` <small>(${choco.max}개까지만 가질 수 있어서)</small>` : '');
+  updateHud();
+  S.target = null; S.pending = null; held.clear(); if (els.target) els.target.style.display = 'none';
+  S.paused = true;
+  renderLuxOwner(`"고맙구나! 정말 예쁜 꽃이야. 약속한 답례를 받으렴."<br>🎉 퀘스트 완료! ${CFLOWER_ICON} 백년초 꽃 ${QUEST.need}개를 건넸어요<br>${reward}`);
+  openModal('bakeryModal');
+}
 function seasonTick() {
   const se = season();
   if (S.seasonId === se.id) return;
@@ -5455,7 +5536,7 @@ function seasonTick() {
   S.seasonId = se.id;
   if (first) return;
   if ([0, 2, SEO, YARD].includes(S.stage)) renderStage();
-  showBubble(`${se.icon} ${se.name}이 왔어요!`, SEASON_MSG[se.id] + '<br><small>상점은 낮과 저녁에만 열어요.</small>');
+  showBubble(`${se.icon} ${se.name}이 왔어요!`, SEASON_MSG[se.id] + '<br><small>상점은 낮과 저녁에만 열어요.</small>' + questCancel());   // 진행 중인 퀘스트는 취소
 }
 // 숨은 키 M(ㅡ)·K(ㅏ): 시간을 여름·가을 1일째 낮이 시작되는 때로 옮김. 시간은 앞으로만 감 (이번 해의 그 계절 1일째가 지났으면 다음 해)
 // 그 뒤로는 게임이 그대로 흘러가므로 원래 계절로 돌아가지 않음. 낮 길이·상점 시각 등은 시각만으로 정해지므로 바로 그 계절 규칙이 됨
@@ -5585,7 +5666,7 @@ function openBag() {
 }
 function closeBag() { closeModal('clockModal'); closeModal('eatModal'); closeModal('bagModal'); S.paused = false; }
 function renderBag() {
-  $('#bagInfo').innerHTML = `❤️ ${S.hp}% · ${COIN_SVG} ${S.coins}코인` + (S.warmT > 0 ? ` · ${MOMGUK_ICON} 추위 면역 ${fmt(S.warmT)}` : '') + (S.yumT > 0 ? ` · 😋 맛있음 ${fmt(S.yumT)}` : '') + `<br>⭐ 레벨 ${S.level} · 경험치 ${expText()}${isNative() ? ' · 🧡 제주 토박이 (추위·비 피해 없음)' : ''}` + '<br><small>가방을 보는 동안에는 시간이 멈춰요</small>';
+  $('#bagInfo').innerHTML = `❤️ ${S.hp}% · ${COIN_SVG} ${S.coins}코인` + (S.warmT > 0 ? ` · ${MOMGUK_ICON} 추위 면역 ${fmt(S.warmT)}` : '') + (S.yumT > 0 ? ` · 😋 맛있음 ${fmt(S.yumT)}` : '') + (rpg() && questOn() ? `<br>📜 퀘스트: 백년초 꽃 ${S.food.cflower || 0}/${QUEST.need}개` : '') + `<br>⭐ 레벨 ${S.level} · 경험치 ${expText()}${isNative() ? ' · 🧡 제주 토박이 (추위·비 피해 없음)' : ''}` + '<br><small>가방을 보는 동안에는 시간이 멈춰요</small>';
   const gear = SHOP_ITEMS.filter(g => S.bought[g.id] && g.id !== 'watch');
   if (S.raincoat) gear.unshift({ icon: '☔', name: '비옷', desc: '비바람을 막아 줘요' });
   if (S.coat) gear.unshift({ icon: '🧥', name: '등산복', desc: '중산간·한라산 추위를 막아 줘요' });
@@ -6827,9 +6908,31 @@ const I18N_EN = [
   ['빵집 주인', 'Bakery Owner'],
   ['제빵사', 'Baker'],
   ['빵집에서 나가기', 'Leave the bakery'],
+  ['[퀘스트] 혹시 백년초라고 알고 있니? 그 꽃 20개를 구해서 나에게 전해주면 답례로 경험치 10점이랑 녹차 초콜릿 20개를 줄게.', '[Quest] Do you know the Baengnyeoncho? Bring me 20 of its flowers, and as thanks I\'ll give you 10 EXP and 20 Green Tea Chocolates.'],
+  ['퀘스트는 계절마다 한 번만 받을 수 있고, 계절이 바뀌면 취소돼요', 'You can take the quest once per season, and it is canceled when the season changes'],
+  ['"백년초 꽃 {0}개를 가져다주면 답례를 줄게."', '"Bring me {0} Baengnyeoncho flowers and I\'ll thank you."'],
+  ['📜 퀘스트 진행 중 · ', '📜 Quest in progress · '],
+  ['백년초 꽃 <b>{0}/{1}개</b>', 'Baengnyeoncho flowers <b>{0}/{1}</b>'],
+  ['계절이 바뀌면 퀘스트가 취소돼요', 'The quest is canceled when the season changes'],
+  ['"이번 계절에는 부탁할 일이 없단다. 다음 계절에 다시 와 주렴."', '"I have nothing to ask of you this season. Come back next season."'],
+  ['퀘스트는 계절마다 한 번만 받을 수 있어요', 'You can take the quest only once per season'],
+  ['📜 퀘스트 받기', '📜 Accept Quest'],
+  ['🛍️ 상점 보기', '🛍️ View Shop'],
+  ['📜 퀘스트를 받았어요!', '📜 Quest accepted!'],
+  ['백년초 꽃 {0}개를 모아서 고급 상점 주인을 다시 눌러 주세요.', 'Collect {0} Baengnyeoncho flowers and tap the Luxury Shopkeeper again.'],
+  ['서귀포 시내의 꽃집에서 살 수 있어요. 계절이 바뀌면 취소돼요', 'You can buy them at the flower shop in Downtown Seogwipo. The quest is canceled when the season changes'],
+  ['"고맙구나! 정말 예쁜 꽃이야. 약속한 답례를 받으렴."', '"Thank you! What lovely flowers. Here\'s the reward I promised."'],
+  ['🎉 퀘스트 완료! ', '🎉 Quest complete! '],
+  ['백년초 꽃 {0}개를 건넸어요', 'You handed over {0} Baengnyeoncho flowers'],
+  ['{0}코인 (최고 레벨이라 경험치 대신)', '{0} coins (instead of EXP, since you\'re at max level)'],
+  ['녹차맛 초콜릿 {0}개', 'Green Tea Chocolate ×{0}'],
+  ['({0}개까지만 가질 수 있어서)', '(you can only carry {0})'],
+  ['📜 진행 중이던 고급 상점 주인의 퀘스트가 취소됐어요. 새 계절에 다시 받아 주세요.', '📜 Your Luxury Shopkeeper quest was canceled. Take it again in the new season.'],
+  ['📜 퀘스트: 백년초 꽃 {0}/{1}개', '📜 Quest: Baengnyeoncho flowers {0}/{1}'],
+  ['고급 상점 주인', 'Luxury Shopkeeper'],
   ['꽃집에서 나가기', 'Leave the flower shop'],
   ['꽃집 주인', 'Florist'],
-  ['바당 꽃집', 'Badang Flowers'],
+  ['코니핀 꽃집', 'Conipin Flowers'],
   ['💐 꽃집', '💐 Flower Shop'],
   ['꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>', 'It smells of flowers! Tap the florist to buy yellow Baengnyeoncho flowers.<br><small>Tap the door, or press Z(ㅋ) in front of it, to leave</small>'],
   ['벽으로 막혀 있어요. 꽃집에서 나가려면 문을 이용하세요.', 'A wall blocks the way. Use the door to leave the flower shop.'],
