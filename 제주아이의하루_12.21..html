@@ -449,6 +449,22 @@
   .room-plaque .pq-arrow { font-size:clamp(12px,1.6vw,15px); color:#c9a86a; line-height:1; margin-bottom:2px; }
   html[lang="en"] .room-plaque small { display:none; }   /* 영어 화면에서는 큰 글자가 이미 Bedroom */
   html[lang="en"] .room-plaque b { font-size:clamp(10px,1.3vw,13px); letter-spacing:.02em; margin-right:0; }
+  /* 우리 동네 위쪽의 관덕정 길 안내판: 현대 도시의 보행자 안내 사인처럼 짙은 남색 알루미늄 판, 청록 화살표 칸, 흰 글자, 은빛 기둥 */
+  .city-sign { position:absolute; z-index:4; transform:translate(-50%,-100%); display:flex; flex-direction:column; align-items:center; pointer-events:none; filter:drop-shadow(0 3px 4px rgba(0,0,0,.28)); }
+  .city-sign .cs-panel { position:relative; display:flex; align-items:stretch; overflow:hidden; border-radius:7px; background:linear-gradient(180deg,#2b3a4d 0%,#1b2636 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.25), 0 0 0 1px #0f1722; }
+  .city-sign .cs-panel::after { content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:linear-gradient(90deg,#1fb5a6,#4fd1c5 60%,#f6c344 60%,#f6c344); }   /* 아래쪽 색 띠 */
+  .city-sign .cs-arrow { display:flex; align-items:center; justify-content:center; width:clamp(22px,2.8vw,30px); background:#1fb5a6; color:#fff; font-weight:900; font-size:clamp(13px,1.8vw,18px); }
+  .city-sign .cs-arrow svg { width:62%; height:auto; }
+  .city-sign .cs-text { display:flex; flex-direction:column; justify-content:center; padding:4px 10px 6px 8px; line-height:1.15; white-space:nowrap; }
+  .city-sign .cs-text b { font-size:clamp(12px,1.75vw,16px); font-weight:800; color:#fff; letter-spacing:.04em; }
+  .city-sign .cs-text small { margin-top:1px; font-size:clamp(7px,.9vw,9px); font-weight:700; color:#9fb4cc; letter-spacing:.14em; }
+  .city-sign .cs-text small em { font-style:normal; color:#4fd1c5; }
+  .city-sign i { width:6px; height:clamp(16px,2.6vw,26px); background:linear-gradient(90deg,#8d97a3,#e6ebf0 45%,#9aa4af 70%,#6f7882); border-radius:0 0 1px 1px; }
+  .city-sign i::after { content:''; display:block; width:14px; height:3px; margin:clamp(13px,2.3vw,23px) 0 0 -4px; border-radius:2px; background:#5b636d; }   /* 기둥 받침 */
+  html[lang="en"] .city-sign .cs-text b { font-size:clamp(10px,1.4vw,13px); letter-spacing:.01em; }
+  /* 오두막 침실 왼쪽 원목 루버(거실로 가는 길)의 세로 거실 명패: 거실의 침실 명패와 짝 (화살표만 왼쪽) */
+  .room-plaque.pq-left .pq-arrow { transform:scaleX(-1); }
   /* 키우기: 성산 일출봉 ↔ 서귀포 시내 포탈 (누르거나 앞에서 Z(ㅋ) 키) */
   /* 세로로 길쭉한 직사각형 문: 돌 테두리 안에서 빛의 물결이 위로 흐름 */
   .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(30px,4vw,40px); aspect-ratio:1 / 1.9; cursor:pointer;
@@ -4335,7 +4351,7 @@ function renderStage() {
 
   if (s === SEO) scene.insertAdjacentHTML('beforeend', SEO_HORSES.map(horseHTML).join('') + TANGERINES.map(tangerineHTML).join(''));
 
-  if (s === 0) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${GDJ_SIGN.x}%;top:${GDJ_SIGN.y}%"><b>⬆ 관덕정(쉼터)</b><i></i></div>`);   // 위쪽 끝으로 가면 비밀 스테이지 관덕정 (모든 난이도)
+  if (s === 0) scene.insertAdjacentHTML('beforeend', `<div class="city-sign" style="left:${GDJ_SIGN.x}%;top:${GDJ_SIGN.y}%"><div class="cs-panel"><span class="cs-arrow"><svg viewBox="0 0 20 20"><path d="M10 3 L17 10.5 H12.3 V17 H7.7 V10.5 H3 Z" fill="#fff"/></svg></span><span class="cs-text"><b>관덕정</b><small><em>●</em> 쉼터 · REST AREA</small></span></div><i></i></div>`);   // 위쪽 끝으로 가면 비밀 스테이지 관덕정 (모든 난이도)
   if (rpg() && SIGNS[s]) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:clamp(40px,${SIGNS[s].x}%,calc(100% - 40px));top:${SIGNS[s].y}%"><b>${SIGNS[s].text}</b><i></i></div>`);
 
   if (isMid(s)) {   // 중산간 오른쪽 마구간 집: 누르면 문 앞까지 걸어가서 비밀 오두막으로
@@ -4410,7 +4426,7 @@ function renderStage() {
   // 라산이네 거실 오른쪽 벽: 원목 루버에 단 호두나무·황동 명패로 침실을 알려 줌
   if (s === CABIN && cabinSide() === BEDROOM) scene.insertAdjacentHTML('beforeend', '<div class="room-plaque"><span class="pq-icon">🛏️</span><span class="pq-text"><b>침실</b><small>BEDROOM</small></span><span class="pq-arrow">➜</span></div>');
   if (s === BEDROOM) {
-    roomSign('⬅ 거실', 7);
+    scene.insertAdjacentHTML('beforeend', '<div class="room-plaque pq-left" style="left:6.6%;top:13%"><span class="pq-icon">🛋️</span><span class="pq-text"><b>거실</b><small>LIVING ROOM</small></span><span class="pq-arrow">➜</span></div>');   // 원목 루버(거실로 가는 길)에 단 호두나무·황동 명패
     roomSpot('거실로 가기', [1, 8, 12, 52], { x: 6, y: 78 }, () => goRoom(CABIN, ROOM_IN_R));
     roomSpot('2층으로 올라가기', [62, 2, 37, 60], BED_STAIRS, () => goStairs(1));
   }
@@ -6801,6 +6817,8 @@ const I18N_EN = [
   ['오두막 2층', 'Cabin Loft'],
   ['침실 ➡', 'Bedroom ➡'],
   ['침실', 'Bedroom'],
+  ['거실', 'Living Room'],
+  ['쉼터 · REST AREA', 'REST AREA'],
   ['뒷마당 ➡', 'Backyard ➡'],
   ['⬅ 거실', '⬅ Living Room'],
   ['거실로 가기', 'Go to the living room'],
