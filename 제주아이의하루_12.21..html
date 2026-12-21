@@ -333,9 +333,9 @@
   .bubble b { display:block; font-size:17px; }
 
   /* 하단 이동 */
-  .nav { display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; }
-  .nav button small { display:block; font-size:11px; color:var(--danger); }
+  .nav { display:flex; justify-content:center; align-items:center; margin-top:10px; gap:8px; min-height:44px; }
   .stage-name { font-weight:800; font-size:18px; text-align:center; }
+  .stage-name small { display:block; font-size:12px; font-weight:600; color:var(--danger); }
   .nav button { white-space:nowrap; }
   .nav-mid { display:flex; flex-direction:column; align-items:center; gap:6px; }
   #attackBtn { font-weight:800; padding:10px 22px; }   /* 중산간에서만 보임 */
@@ -343,8 +343,6 @@
     .nav { gap:6px; }
     .nav button { font-size:13px; padding:8px 10px; }
     #attackBtn { padding:10px 14px; }
-    .nav-mid:has(#downBtn:not([hidden])) { gap:4px; }   /* 서귀포 중산간: 버튼이 2개라 낮게 */
-    .nav-mid:has(#downBtn:not([hidden])) button { padding:6px 12px; min-height:34px; }
     .stage-name { font-size:14px; }
     .bubble { font-size:13px; padding:8px 12px; max-width:94%; line-height:1.4; }   /* 작은 화면에서 장면을 덜 가리게 */
     .bubble b { font-size:15px; }
@@ -418,6 +416,21 @@
 
   .hotspot { position:absolute; z-index:2; cursor:pointer; border-radius:8px; }   /* 그림 속 누를 수 있는 곳 (집·문) */
   .hotspot.door:hover { background:rgba(255,240,200,.18); outline:2px dashed rgba(255,240,200,.7); }
+  /* 키우기: 성산 일출봉 ↔ 서귀포 시내 포탈 (누르거나 앞에서 Z(ㅋ) 키) */
+  .portal { position:absolute; z-index:3; transform:translate(-50%,-50%); width:clamp(46px,7vw,66px); aspect-ratio:1; cursor:pointer;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .portal i { position:absolute; inset:0; border-radius:50%;
+              background:conic-gradient(from 0deg,#7b5cff,#3fd0ff,#b06bff,#59f0d0,#7b5cff);
+              -webkit-mask:radial-gradient(circle,transparent 26%,#000 30%,#000 62%,transparent 70%); mask:radial-gradient(circle,transparent 26%,#000 30%,#000 62%,transparent 70%);
+              filter:drop-shadow(0 0 6px rgba(120,160,255,.9)); animation:portalSpin 2.4s linear infinite; }
+  .portal i + i { inset:18%; animation-duration:1.5s; animation-direction:reverse; opacity:.85; }
+  .portal s { position:absolute; inset:30%; border-radius:50%; background:radial-gradient(circle,#fff 0,#d9ecff 35%,rgba(150,120,255,.55) 70%,transparent 72%);
+              animation:portalGlow 1.6s ease-in-out infinite alternate; }
+  .portal b { position:absolute; top:100%; margin-top:2px; white-space:nowrap; font-size:clamp(10px,1.4vw,13px); font-weight:800; color:#fff;
+              background:rgba(70,50,150,.78); padding:1px 7px; border-radius:8px; }
+  .portal:hover i { filter:drop-shadow(0 0 10px rgba(160,190,255,1)); }
+  @keyframes portalSpin { to { transform:rotate(360deg); } }
+  @keyframes portalGlow { from { opacity:.7; transform:scale(.9); } to { opacity:1; transform:scale(1.08); } }
   .art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 
   footer { font-size:11px; color:#9a96a6; padding:10px; text-align:center; }
@@ -464,7 +477,8 @@
         • 땅을 누르면 걸어가고, 수집물을 누르면 가서 주워요.<br>
         • ⌨️ 키보드로도 할 수 있어요! <b>방향키</b>를 누르고 있으면 걷고, 수집물에 닿았을 때 <b>Z(ㅋ)</b>를 누르면 주워요. 상점 입구에서 <b>Z(ㅋ)</b>를 누르면 상점 안으로 들어가요.<br>
         • ⛰️ 중산간은 돌담으로 2층, 한라산은 절벽으로 3층이에요. <b>계단 등산로</b>로 오르내리거나, 돌담·절벽 앞에서 <b>Alt</b> 키로 뛰어넘어요.<br>
-        • 화면 왼쪽 끝까지 걸어가면 이전 지역, 오른쪽 끝까지 가면 다음 지역으로 가요. (◀ ▶ 버튼도 돼요)<br>
+        • 화면 왼쪽 끝까지 걸어가면 이전 지역, 오른쪽 끝까지 가면 다음 지역으로 가요. 이동 버튼은 없으니 캐릭터를 직접 움직여서 가요.<br>
+        • 🌀 키우기: 성산 일출봉 오른쪽 끝과 서귀포 시내 도로 오른편의 포탈은 서로 이어져 있어요. 포탈 앞에서 <b>Z(ㅋ)</b> 키를 누르거나 포탈을 누르면 건너가요.<br>
         • <b>우리 동네 6개</b>, <b>김녕 바닷가 · 중산간 · 한라산 각 3개</b>를 찾으면 한라산에서 <b>제주 퀴즈</b>가 나와요.<br>
         • 퀴즈를 맞히면 탐험 완료! 기회는 2번, 모두 틀리면 패배예요.<br>
         • 하나도 못 찾은 지역을 떠나면 ❤️ -10%, 관광안내지도로 이동하면 ❤️ -30%<br>
@@ -539,14 +553,11 @@
     </div>
     <div class="quick" id="quickSlots" hidden></div><!-- 키우기: 음식 퀵슬롯 (두 번 누르면 바로 먹음) -->
     <div class="scene" id="scene"></div>
-    <div class="nav">
-      <button id="prevBtn">◀ 이전으로</button>
+    <div class="nav"><!-- 지역 이동 버튼 없음: 캐릭터를 직접 움직여서만 이동 -->
       <div class="nav-mid">
         <div class="stage-name" id="stageName"></div>
         <button class="btn-primary" id="attackBtn" hidden>🧻 공격 (X)</button>
-        <button id="downBtn" hidden>▼ 중문 입구</button>
       </div>
-      <button id="nextBtn">다음으로 ▶</button>
     </div>
   </section>
 </div>
@@ -2328,6 +2339,20 @@ function cityShopCheck() {   // 집 가까이 가면 상점으로. 막 나왔을
   if (!nearCityHouse()) S.shopArmed = true;
   else if (S.shopArmed && !(S.pending && S.pending.kind)) enterShop(SEOGWIPO);   // 코인을 주우러 지나가는 중에는 들어가지 않음
 }
+/* ---------------- 키우기: 성산 일출봉 오른쪽 끝 ↔ 서귀포 시내 도로 오른편 포탈 ---------------- */
+// 포탈을 누르거나 포탈 앞에서 Z(ㅋ) 키를 누르면 반대쪽 포탈 앞(왼쪽 옆)으로 건너감. 두 곳 모두 오른쪽 끝은 넓히지 않아서 포탈에 가다가 옆 지역으로 넘어가지 않음
+const PORTALS = { [SEONGSAN]: { x: 92, y: 90, to: SEOGWIPO }, [SEOGWIPO]: { x: 91, y: 56.3, to: SEONGSAN } };   // 서귀포 시내: 찻길(y 51.7~60.8) 위
+const PORTAL_REACH = 50, PORTAL_STAND = 6;   // 포탈에서 이만큼(px) 안이면 Z(ㅋ)로 건너감 · 건너온 뒤 서는 자리(포탈 왼쪽 x%)
+const SEONGSAN_SIGN = { x: 82, y: 95 };      // 성산 일출봉 오른쪽 끝 "서귀포시 ➡" 표지판 (기둥 아래 끝, 아래쪽 해안도로 밑의 모래밭)
+function nearPortal() { const p = PORTALS[S.stage]; return !!p && pxDist(S.char, p, scene.clientWidth, scene.clientHeight) <= PORTAL_REACH; }
+function usePortal() {
+  const p = PORTALS[S.stage]; if (!p || !S.running || S.paused || S.inQuiz) return;
+  const to = PORTALS[p.to];
+  changeStage(p.to, null);
+  S.char = { x: to.x - PORTAL_STAND, y: to.y }; positionChar(); updateHud();
+  S.shopArmed = true;
+  showBubble(p.to === SEOGWIPO ? '🌀 서귀포 시내로 왔어요' : '🌀 성산 일출봉으로 왔어요', '포탈 앞에서 Z(ㅋ) 키를 누르거나 포탈을 누르면 다시 돌아갈 수 있어요.');
+}
 function nearBench() { return S.stage === SEOGWIPO && BENCHES.some(b => pxDist(S.char, b, scene.clientWidth, scene.clientHeight) <= BENCH_REACH); }
 function benchTick(dt) {
   if (!nearBench()) { S.benchT = -1; return; }
@@ -3477,6 +3502,17 @@ function renderStage() {
     add('사다리로 올라가기', seo ? 82 : 3, 8, 15, 58, wareIn, exitWare);
     add('제주물류터널로 들어가기', seo ? 3 : 81, 30, 16, 36, wareHole, enterTunnel);
   }
+  if (s === SEONGSAN) scene.insertAdjacentHTML('beforeend', `<div class="wood-sign" style="left:${SEONGSAN_SIGN.x}%;top:${SEONGSAN_SIGN.y}%"><b>서귀포시 ➡</b><i></i></div>`);   // 오른쪽 끝 포탈을 가리키는 표지판
+  if (PORTALS[s]) {   // 성산 일출봉 ↔ 서귀포 시내 포탈: 누르면 포탈 앞까지 걸어가서 건너감
+    const p = PORTALS[s], el = document.createElement('div'); el.className = 'portal'; el.title = '포탈';
+    el.innerHTML = `<i></i><i></i><s></s><b>🌀 ${stageName(p.to)}</b>`;
+    el.style.left = p.x + '%'; el.style.top = p.y + '%';
+    el.onclick = e => {
+      e.stopPropagation(); if (!S.running || S.paused || S.inQuiz) return;
+      if (nearPortal()) usePortal(); else setTarget(p.x - PORTAL_STAND, p.y, { action: usePortal });
+    };
+    scene.appendChild(el);
+  }
   if (s === TUNNEL) {   // 제주물류터널 양 끝: 왼쪽 = 제주시 물류창고, 오른쪽 = 서귀포 물류창고
     [[0, 2, TUN_L], [92, SEO, TUN_R]].forEach(([left, to, p]) => {
       const hs = document.createElement('div'); hs.className = 'hotspot door'; hs.title = WARE_NAMES[to].slice(5) + '로 가기';
@@ -3910,6 +3946,7 @@ function pickUp() {
   else if (S.stage === NAMWON) pickNearTree();
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
+  else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
   else { const f = shopAtEntrance(); if (f !== null) enterShop(f); }   // 상점 입구: Z(ㅋ)로 안으로
 }
 // Z(ㅋ) 키로 들어갈 수 있는 상점 입구: 문 앞이나 상점 건물 바로 옆이면 그 상점(enterShop에 넘길 값), 아니면 null
@@ -4006,16 +4043,18 @@ function walk(step) {
   }
 }
 
-// 화면 끝까지 걸어가면 스테이지 이동: 왼쪽 끝 = 이전, 오른쪽 끝 = 다음 (버튼과 같은 규칙)
+// 화면 끝까지 걸어가면 스테이지 이동: 왼쪽 끝 = 이전, 오른쪽 끝 = 다음 (이동 버튼은 없음)
 // 바다 속(2-1)·심해 협곡(2-2)은 맨 위로 올라가면 이전, 2-1의 오른쪽 끝은 해녀와 5번 대화한 뒤 심해 협곡으로
-const EDGE_L = 2.5, EDGE_R = 97.5, EDGE_TOP = 33, EDGE_BOTTOM = 96.5;
+// 이동 버튼이 없어서 양 옆 끝은 처음(2.5%)의 2배 넓이로 알아챔. 단, 성산 일출봉·서귀포 시내의 오른쪽 끝은 포탈이 가까워서 그대로 둠
+const EDGE_L = 5, EDGE_R = 95, EDGE_R_NARROW = 97.5, EDGE_TOP = 33, EDGE_BOTTOM = 96.5;
+function edgeR(s = S.stage) { return s === SEONGSAN || s === SEOGWIPO ? EDGE_R_NARROW : EDGE_R; }
 // 김녕 바닷가의 바다 부분은 양 끝에 투명 벽이 있어 옆 지역으로 못 나감 (모래사장에서만 이동)
 const SEA_L = EDGE_L + 0.5, SEA_R = EDGE_R - 0.5;
 const SEA_WALL_MSG = ['🌊 바다로는 옆 지역에 갈 수 없어요', '모래사장으로 나와서 걸어가세요.'];
-function atEdge(p) { return p.x <= EDGE_L || p.x >= EDGE_R || p.y <= EDGE_TOP || p.y >= EDGE_BOTTOM; }
+function atEdge(p) { return p.x <= EDGE_L || p.x >= edgeR() || p.y <= EDGE_TOP || p.y >= EDGE_BOTTOM; }
 function edgeNav() {
   if (S.target && !atEdge(S.target)) return;   // 안쪽을 눌러 걷는 중: 건물·나무를 돌다가 끝에 닿아도 옆 지역으로 가지 않음
-  const { x, y } = S.char;
+  const { x, y } = S.char, EDGE_R = edgeR();
   if (S.stage === SEA2 || S.stage === DEEP) {
     if (y <= EDGE_TOP) navMove(-1);
     else if (S.stage === SEA2 && x >= EDGE_R) navMove(1);
@@ -4124,6 +4163,8 @@ function placeCoins(s) {
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
   if (s === 0) things.push(S.coatItem);
+  if (PORTALS[s]) things.push(PORTALS[s], { x: PORTALS[s].x - PORTAL_STAND, y: PORTALS[s].y });   // 포탈과 건너온 뒤 서는 자리
+  if (s === SEONGSAN) things.push({ x: SEONGSAN_SIGN.x, y: SEONGSAN_SIGN.y - 4 });
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
@@ -4246,7 +4287,7 @@ function enterShop(from) {   // from: 들어온 지역 (0 = 연동 비밀 상점
   if (!S.running || S.stage !== (from === LUX ? 0 : from)) return;
   if (shopClosed()) { S.shopArmed = false; showBubble(...SHOP_CLOSED_MSG); return; }
   changeStage(SHOP, from);
-  showBubble(isMid(from) ? `🏪 ${stageName(from)} 상점` : from === LUX ? '💎 고급 상점' : '🏪 비밀 상점', (from === SEO ? '이곳에서는 장갑과 음식을 팔아요.' : from === LUX ? '이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.' : '코인으로 아이템을 살 수 있어요!') + ' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
+  showBubble(isMid(from) ? `🏪 ${stageName(from)} 상점` : from === LUX ? '💎 고급 상점' : '🏪 비밀 상점', (from === SEO ? '이곳에서는 장갑과 음식을 팔아요.' : from === LUX ? '이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.' : '코인으로 아이템을 살 수 있어요!') + ' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
 }
 function exitShop() {
   if (!S.running || S.stage !== SHOP) return;
@@ -4500,7 +4541,7 @@ function enterCabin(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 
   if (!S.running || S.stage !== from) return;
   S.cabinFrom = from;
   changeStage(CABIN, null);
-  showBubble(from === SEO ? '🏠 서귀포 오두막' : '🏠 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>');
+  showBubble(from === SEO ? '🏠 서귀포 오두막' : '🏠 라산이네 오두막', '비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>');
 }
 function exitCabin() {
   if (!S.running || S.stage !== CABIN) return;
@@ -4515,7 +4556,7 @@ function enterWare(from) {   // from: 2 = 제주시 중산간, SEO = 서귀포 �
   changeStage(WARE, null);
   const seo = from === SEO;
   showBubble('📦 물류창고', `비밀 공간을 찾았어요! 팔레트 위에 코인이 놓여 있어요.<br>🌑 너무 어두워서 30초마다 체력이 ${WARE_DARK.join('% 또는 ')}% 줄어요 (체력 ${WARE_SAFE_HP}% 이하면 줄지 않아요)`
-    + `<br>🚚 ${seo ? '왼쪽' : '오른쪽'} 굴은 ${seo ? '제주시' : '서귀포'} 물류창고로 이어지는 제주물류터널이에요<br><small>사다리나 ${seo ? '▶' : '◀'} 버튼으로 다시 올라갈 수 있어요</small>`);
+    + `<br>🚚 ${seo ? '왼쪽' : '오른쪽'} 굴은 ${seo ? '제주시' : '서귀포'} 물류창고로 이어지는 제주물류터널이에요<br><small>사다리를 누르면 다시 올라갈 수 있어요</small>`);
 }
 function exitWare() {
   if (!S.running || S.stage !== WARE) return;
@@ -4712,7 +4753,7 @@ function enterGwandeok() {
   if (!S.running || S.stage !== 0) return;
   S.gdjX = S.char.x;
   changeStage(GDJ, null);
-  showBubble('🍃 관덕정', '오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가거나 ▼ 우리 동네로 버튼을 누르면 돌아가요</small>');
+  showBubble('🍃 관덕정', '오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가면 우리 동네로 돌아가요</small>');
 }
 function exitGwandeok() {
   if (!S.running || S.stage !== GDJ) return;
@@ -4950,42 +4991,15 @@ function updateHud() {
   else if (S.stage === CABIN) setHTML($('#stageName'), `🏠 ${CABIN_NAMES[S.cabinFrom]}`);
   else if (S.stage === WARE) setHTML($('#stageName'), `📦 ${WARE_NAMES[S.wareFrom]}`);
   else if (S.stage === TUNNEL) setHTML($('#stageName'), '🚚 제주물류터널');
-  else setHTML($('#stageName'), `${st.icon} ${stageLabel(S.stage)}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : ''));
-  if (STAGES[S.stage].secret) {   // 비밀 스테이지: 나가기만 가능 (빈손 패널티 없음)
-    setHTML($('#prevBtn'), { [CABIN]: '◀ 오두막 나가기', [SEA2]: '◀ 바다 위로 나가기', [DEEP]: '◀ 위로 올라가기', [SHOP]: '◀ 상점 나가기', [WARE]: '◀ 사다리로 올라가기', [GDJ]: '▼ 우리 동네로' }[S.stage]);
-    const deepOpen = S.stage === SEA2 && S.talk >= TALKS_FOR_DEEP;   // 해녀와 5번 이야기하면 심해 협곡으로
-    setHTML($('#nextBtn'), S.stage === SEA2
-      ? (deepOpen ? '다음으로 ▶<small style="color:#2a9d8f">심해 협곡</small>' : `다음으로 ▶<small>해녀와 대화 ${S.talk}/${TALKS_FOR_DEEP}</small>`)
-      : '다음으로 ▶');
-    $('#prevBtn').disabled = false;
-    $('#nextBtn').disabled = !deepOpen;
-    if (S.stage === WARE) {   // 물류창고: 사다리 쪽 = 중산간 상점, 굴 쪽 = 제주물류터널 (서귀포는 좌우가 반대)
-      const up = '사다리로 올라가기', tun = '제주물류터널';
-      setHTML($('#prevBtn'), '◀ ' + (wareSide() > 0 ? up : tun)); setHTML($('#nextBtn'), (wareSide() > 0 ? tun : up) + ' ▶');
-      $('#nextBtn').disabled = false;
-    }
-    if (S.stage === TUNNEL) { setHTML($('#prevBtn'), '◀ 제주시 물류창고'); setHTML($('#nextBtn'), '서귀포 물류창고 ▶'); $('#nextBtn').disabled = false; }
-  } else {
-    const warn = count(S.stage) === 0 && !rpg() ? '<small>❤️ -10%</small>' : '';
-    setHTML($('#prevBtn'), '◀ 이전으로' + warn);
-    setHTML($('#nextBtn'), '다음으로 ▶' + warn);
-    $('#prevBtn').disabled = S.stage === 0;
-    $('#nextBtn').disabled = nextStage(S.stage, 1) === undefined;
-    if (S.stage === SEO) setHTML($('#nextBtn'), '다음으로 ▶<small style="color:#2a9d8f">남원읍</small>');
-    if (S.stage === SEOGWIPO) setHTML($('#nextBtn'), '다음으로 ▶<small style="color:#2a9d8f">성산 일출봉</small>');
-    if (S.stage === JUNGMUN) setHTML($('#prevBtn'), '▲ 이전으로');
-  }
+  else setHTML($('#stageName'), `${st.icon} ${stageLabel(S.stage)}. ${stageName(S.stage)}` + (S.stage === 0 ? ` · ${DONGS[zoneOf(S.char.x)].name}` : '')
+    + (S.stage === SEA2 ? (S.talk >= TALKS_FOR_DEEP ? '<small style="color:#2a9d8f">오른쪽 끝 ▶ 심해 협곡</small>' : `<small>해녀와 대화 ${S.talk}/${TALKS_FOR_DEEP}</small>`) : ''));   // 바다 속: 해녀와 5번 이야기하면 오른쪽 끝으로 심해 협곡에 감
+  // 이전으로·다음으로 버튼은 없음: 화면 끝까지 걸어가거나 문·사다리·포탈을 이용해야만 다른 지역으로 감
   $('#attackBtn').hidden = !isMonStage(S.stage) && !jellyOn();      // 공격 버튼은 몬스터가 있는 지역(키우기 심해 협곡 포함)에서만
-  $('#downBtn').hidden = !DOWN[S.stage];
-  if (DOWN[S.stage]) setHTML($('#downBtn'), `▼ ${stageName(DOWN[S.stage])}`);
   if (S.stage === NAMWON) showFruit();
   $('#attackBtn').disabled = !monsterInReach() && !jellyInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
   if (els.sky) updateSky();
 }
 $('#attackBtn').onclick = attackMonster;
-$('#downBtn').onclick = goDown;
-$('#prevBtn').onclick = () => navMove(-1);
-$('#nextBtn').onclick = () => navMove(1);
 
 /* ---------------- 관광안내지도 ---------------- */
 const REGIONS = [
@@ -5217,7 +5231,8 @@ const I18N_BLOCKS = {
         • Tap the ground to walk there; tap a collectible to go and pick it up.<br>
         • ⌨️ You can also use the keyboard! Hold the <b>arrow keys</b> to walk, and press <b>Z(ㅋ)</b> when you touch a collectible to pick it up. Press <b>Z(ㅋ)</b> at a shop entrance to go inside.<br>
         • ⛰️ The Highlands have 2 levels split by stone walls, and Hallasan has 3 levels split by cliffs. Go up and down the <b>stair trails</b>, or press <b>Alt</b> in front of a wall or cliff to jump over it.<br>
-        • Walk to the left edge of the screen for the previous area, or the right edge for the next one. (The ◀ ▶ buttons work too.)<br>
+        • Walk to the left edge of the screen for the previous area, or the right edge for the next one. There are no move buttons, so move the character yourself.<br>
+        • 🌀 Grow: The portals at the right end of Seongsan Ilchulbong and on the right of the Seogwipo City road are linked. Press <b>Z(ㅋ)</b> in front of one, or tap it, to cross over.<br>
         • Find <b>6 in My Neighborhood</b> and <b>3 each at Gimnyeong Beach · the Highlands · Hallasan</b>, and the <b>Jeju Quiz</b> appears on Hallasan.<br>
         • Answer the quiz correctly to finish the adventure! You have 2 tries — get both wrong and you lose.<br>
         • Leaving an area where you found nothing costs ❤️ -10%; traveling with the Tourist Map costs ❤️ -30%.<br>
@@ -5533,9 +5548,8 @@ const I18N_EN = [
   ['❤️ 체력이 가득해요', '❤️ Your HP is full'],
   ['관덕정', 'Gwandeokjeong'],
   ['⬆ 관덕정(쉼터)', '⬆ Gwandeokjeong (Rest Area)'],
-  ['▼ 우리 동네로', '▼ To My Neighborhood'],
   ['🍃 관덕정', '🍃 Gwandeokjeong'],
-  ['오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가거나 ▼ 우리 동네로 버튼을 누르면 돌아가요</small>', 'A quiet resting place with an old pavilion. The weather never changes here, so it never rains.<br><small>Walk to the bottom edge or press ▼ To My Neighborhood to go back</small>'],
+  ['오래된 정자가 있는 조용한 쉼터예요. 이곳은 날씨가 변하지 않아서 비가 오지 않아요.<br><small>아래쪽 끝으로 걸어가면 우리 동네로 돌아가요</small>', 'A quiet resting place with an old pavilion. The weather never changes here, so it never rains.<br><small>Walk to the bottom edge to go back to My Neighborhood</small>'],
   ['몸국을 뺀 음식은 체력이 가득할 때 먹을 수 없어요.', 'You can\'t eat food other than Momguk when your HP is full.'],
   ['🪨 돌담에 막혔어요', '🪨 Blocked by a stone wall'],
   ['3층에서는 옆 지역으로 갈 수 없어요.<br>계단 등산로로 내려가서 이동하세요.', 'You can\'t go to the next area from level 3.<br>Go down the stair trail first.'],
@@ -5560,7 +5574,7 @@ const I18N_EN = [
   ['이곳에서는 장갑과 음식을 팔아요.', 'We sell gloves and food here.'],
   ['이곳에서는 집게, 비닐장갑, 모래시계를 팔아요.', 'We sell Tongs, Vinyl Gloves and Hourglasses here.'],
   ['코인으로 아이템을 살 수 있어요!', 'Buy items with coins!'],
-  [' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>', ' Tap the owner or an item.<br><small>Tap the door, or press Z(ㅋ) in front of it or the ◀ button, to go back out</small>'],
+  [' 주인이나 상품을 눌러 보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>', ' Tap the owner or an item.<br><small>Tap the door, or press Z(ㅋ) in front of it, to go back out</small>'],
   ['장갑은 하루에 한 번만 살 수 있어요 · 음식은 품목마다 {0}개까지', 'Gloves: once a day · Food: up to {0} of each'],
   ['장갑은 하루에 한 번만 살 수 있어요 · 모래시계는 한 계절에 1개(여름 제외), 2개까지', 'Gloves: once a day · Hourglass: 1 per season (not Summer), carry up to 2'],
   ['음식은 품목마다 {0}개까지', 'Food: up to {0} of each'],
@@ -5623,7 +5637,7 @@ const I18N_EN = [
   ['이제 다시 추위를 느껴요.', 'You feel the cold again.'],
   ['🏠 서귀포 오두막', '🏠 Seogwipo Cabin'],
   ['🏠 라산이네 오두막', '🏠 Rasan\'s Cabin'],
-  ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키나 ◀ 버튼으로 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it or the ◀ button, to go back out</small>'],
+  ['비밀 공간을 찾았어요! 따뜻한 오두막 안을 둘러보세요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 다시 나갈 수 있어요</small>', 'You found a secret place! Look around the cozy cabin.<br><small>Tap the door, or press Z(ㅋ) in front of it, to go back out</small>'],
   ['🔒 물류창고 문이 닫혀 있어요', '🔒 The Warehouse is closed'],
   ['물류창고도 상점처럼 낮과 저녁에만 열어요.<br>낮이 되면 다시 와 주세요.', 'Like the shops, the Warehouse is only open during the Day and Evening.<br>Please come back when it\'s Day.'],
   ['📦 물류창고', '📦 Warehouse'],
@@ -5633,7 +5647,7 @@ const I18N_EN = [
   ['오른쪽', 'right'],
   ['제주시', 'Jeju-si'],
   ['서귀포', 'Seogwipo'],
-  ['<br>🚚 {0} 굴은 {1} 물류창고로 이어지는 제주물류터널이에요<br><small>사다리나 {2} 버튼으로 다시 올라갈 수 있어요</small>', '<br>🚚 The {0} tunnel is the Jeju Logistics Tunnel to the {1} Warehouse<br><small>Use the ladder or {2} button to climb back up</small>'],
+  ['<br>🚚 {0} 굴은 {1} 물류창고로 이어지는 제주물류터널이에요<br><small>사다리를 누르면 다시 올라갈 수 있어요</small>', '<br>🚚 The {0} tunnel is the Jeju Logistics Tunnel to the {1} Warehouse<br><small>Tap the ladder to climb back up</small>'],
   ['🚚 제주물류터널', '🚚 Jeju Logistics Tunnel'],
   ['제주시 물류창고와 서귀포 물류창고를 잇는 비밀 터널이에요!<br>🧻 {0}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요. X(ㅌ) 키나 공격 버튼으로 주워요', 'A secret tunnel linking the Jeju-si Warehouse and the Seogwipo Warehouse!<br>🧻 {0} and 🥫 <b style="display:inline;color:#b03030">Crushed Cans</b> roam here. Pick them up with the X key or the attack button'],
   ['<br>🌑 이곳도 어두워서 30초마다 체력이 {0}% 줄어요 (체력 {1}% 이하면 줄지 않아요)<br><small>◀ 제주시 물류창고 · 서귀포 물류창고 ▶</small>', '<br>🌑 It\'s dark here too, so you lose {0}% HP every 30 s (not below {1}% HP)<br><small>◀ Jeju-si Warehouse · Seogwipo Warehouse ▶</small>'],
@@ -5728,20 +5742,13 @@ const I18N_EN = [
   ['<span title="비옷: 비바람을 막아 줘요">☔</span>', '<span title="Raincoat: keeps out the rainstorm">☔</span>'],
   ['<span title="모은 코인" style="color:#b57a00;font-weight:800">{0} {1}</span>', '<span title="Coins collected" style="color:#b57a00;font-weight:800">{0} {1}</span>'],
   ['<span>{0} {1} {2}/{3}일</span><span class="season-bar" title="봄 · 여름 · 가을 · 겨울 (계절마다 {4}일)">{5}<b style="left:{6}%"></b></span>', '<span>{0} {1} Day {2}/{3}</span><span class="season-bar" title="Spring · Summer · Autumn · Winter ({4} days per season)">{5}<b style="left:{6}%"></b></span>'],
-  ['◀ 오두막 나가기', '◀ Leave the cabin'],
-  ['◀ 바다 위로 나가기', '◀ Go up to the surface'],
-  ['◀ 위로 올라가기', '◀ Go up'],
-  ['◀ 상점 나가기', '◀ Leave the shop'],
-  ['◀ 사다리로 올라가기', '◀ Climb the ladder'],
-  ['다음으로 ▶<small style="color:#2a9d8f">심해 협곡</small>', 'Next ▶<small style="color:#2a9d8f">Deep-Sea Canyon</small>'],
-  ['다음으로 ▶<small>해녀와 대화 {0}/{1}</small>', 'Next ▶<small>Talk with the haenyeo {0}/{1}</small>'],
-  ['다음으로 ▶', 'Next ▶'],
-  ['◀ 제주시 물류창고', '◀ Jeju-si Warehouse'],
-  ['서귀포 물류창고 ▶', 'Seogwipo Warehouse ▶'],
-  ['◀ 이전으로', '◀ Back'],
-  ['다음으로 ▶<small style="color:#2a9d8f">남원읍</small>', 'Next ▶<small style="color:#2a9d8f">Namwon-eup</small>'],
-  ['다음으로 ▶<small style="color:#2a9d8f">성산 일출봉</small>', 'Next ▶<small style="color:#2a9d8f">Seongsan Ilchulbong</small>'],
-  ['▲ 이전으로', '▲ Back'],
+  ['<small style="color:#2a9d8f">오른쪽 끝 ▶ 심해 협곡</small>', '<small style="color:#2a9d8f">Right edge ▶ Deep-Sea Canyon</small>'],
+  ['<small>해녀와 대화 {0}/{1}</small>', '<small>Talk with the haenyeo {0}/{1}</small>'],
+  ['서귀포시 ➡', 'Seogwipo-si ➡'],
+  ['🌀 포탈', '🌀 Portal'],
+  ['🌀 서귀포 시내로 왔어요', '🌀 You arrived in Seogwipo City'],
+  ['🌀 성산 일출봉으로 왔어요', '🌀 You arrived at Seongsan Ilchulbong'],
+  ['포탈 앞에서 Z(ㅋ) 키를 누르거나 포탈을 누르면 다시 돌아갈 수 있어요.', 'Press Z(ㅋ) in front of the portal or tap it to go back.'],
   ['제주시 상점', 'Jeju-si Shop'],
   ['서귀포 상점', 'Seogwipo Shop'],
   ['<div class="alt"><span>해발<wbr>고도<br>낮음</span><div class="line" style="flex:.93"></div><span>해발<wbr>고도<br>높음</span><div class="line up"></div><span>해발<wbr>고도<br>낮음</span></div>', '<div class="alt"><span>Alti<wbr>tude<br>low</span><div class="line" style="flex:.93"></div><span>Alti<wbr>tude<br>high</span><div class="line up"></div><span>Alti<wbr>tude<br>low</span></div>'],
@@ -5824,7 +5831,6 @@ const I18N_EN = [
   ['지도', 'Map'],
   ['🚪 관광 끝내기', '🚪 End Tour'],
   ['🧻 공격 (X)', '🧻 Attack (X)'],
-  ['▼ 중문 입구', '▼ Jungmun Entrance'],
   ['개발 일자 : 26.12.21. | 개발자 : 애런부르크 코니핀(김민창)', 'Developed: 26.12.21. | Developer: Aaronburg Conipin (Kim Min-chang)'],
   ['정말 관광을 끝낼까요?', 'Do you really want to end the tour?'],
   ['계속 관광하기(Esc)', 'Keep touring (Esc)'],
