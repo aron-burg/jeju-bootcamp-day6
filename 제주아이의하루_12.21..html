@@ -923,7 +923,7 @@ function inTownShop(s = S.stage) { return s === BAKERY || s === FLOWER; }   // �
 const CFLOWER_ICON = '<svg class="cflower" viewBox="0 0 24 24" aria-label="백년초 꽃"><ellipse cx="12" cy="17" rx="6.2" ry="6" fill="#4f8f3a"/><ellipse cx="10.6" cy="16" rx="2.6" ry="3.2" fill="#6fb24f" opacity=".7"/><g fill="#a7c98a"><circle cx="9" cy="19" r=".5"/><circle cx="14.5" cy="15.5" r=".5"/><circle cx="12.5" cy="20.5" r=".5"/></g><g transform="translate(12 7.6)">'
   + [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-3.6" rx="2.5" ry="3.8" transform="rotate(${a})" fill="#ffd21f" stroke="#e7a800" stroke-width=".5"/>`).join('')
   + '<circle r="2.4" fill="#f3b400"/><circle r="1.3" fill="#c9e36a"/></g></svg>';
-const CFLOWER = { id: 'cflower', max: 30, unit: '개', icon: CFLOWER_ICON, name: '백년초 꽃', price: 2, desc: '제주 바닷가 백년초의 노란 꽃. 먹을 수는 없고, 되팔 수도 없어요' };
+const CFLOWER = { id: 'cflower', max: 30, unit: '개', icon: CFLOWER_ICON, name: '백년초 꽃', price: 2, desc: '제주 바닷가 백년초의 노란 꽃. 먹거나 되팔 수 없어요' };
 const ROOM_IN_L = { x: 9, y: 80 }, ROOM_IN_R = { x: 91, y: 80 };   // 옆 방에서 걸어 들어올 때 서는 자리 (왼쪽에서 오면 왼쪽, 오른쪽에서 오면 오른쪽)
 const BED_STAIRS = { x: 72, y: 72 }, LOFT_STAIRS = { x: 84, y: 78 };   // 침실 계단 아래, 2층 계단 구멍 앞
 const YARD_DOOR = { x: 21.3, y: 67 };   // 뒷마당에서 오두막으로 들어가는 뒷문 앞
@@ -1051,8 +1051,10 @@ function nightTick() {   // 밤이 시작되는 순간 한 번 알림
   if (S.nightWarned || !isNight()) return;
   S.nightWarned = true;
   if (rpg() && S.stage === TUNNEL) { showBubble(...TUNNEL_NIGHT_MSG); return; }   // 키우기: 제주물류터널은 내보내지 않고 낮까지 갇힘
-  const out = rpg() && (S.stage === SHOP || S.stage === WARE);   // 키우기: 상점·물류창고 안에서 밤이 되면 들어왔던 곳으로 내보냄
-  if (out) { closeModal('shopModal'); leaveUnderground(); exitShop(); if (!S.running) return; }
+  const townOut = rpg() && (S.stage === FLOWER || S.stage === BAKERY && !S.bakery);   // 키우기: 꽃집과 아직 사지 않은 빵집도 밤이 되면 서귀포 시내로 내보냄 (산 빵집은 그대로)
+  const out = rpg() && (S.stage === SHOP || S.stage === WARE) || townOut;   // 키우기: 상점·물류창고 안에서 밤이 되면 들어왔던 곳으로 내보냄
+  if (townOut) { closeBakery(); if (S.stage === FLOWER) exitFlower(); else exitBakery(); }
+  else if (out) { closeModal('shopModal'); leaveUnderground(); exitShop(); if (!S.running) return; }
   showBubble(out ? '🌙 밤이 되어 상점이 문을 닫았어요' : rpg() ? '🌙 밤이 되었어요! 더 추워져요' : '🌙 밤이 다가와요! 점점 추워져요', (out ? '상점 밖으로 나왔어요. 낮이 되면 다시 열어요.<br>' : rpg() ? '상점은 모두 문을 닫았어요.<br>' : '') + '이제 중산간·한라산의 추위 피해가 2배가 돼요.' +
     (raining(3) ? '<br>한라산에는 비 대신 눈보라가 몰아쳐요 🌨️' : ''));
 }
@@ -2762,6 +2764,7 @@ function nearBakeryExit() { return S.stage === BAKERY && Math.abs(S.char.x - BAK
 function nearBaker() { return S.stage === BAKERY && Math.abs(S.char.x - BAKER_FRONT.x) <= 10; }
 function enterBakery() {
   if (!rpg() || !S.running || S.stage !== SEOGWIPO) return;
+  if (!S.bakery && shopClosed()) { showBubble(...SHOP_CLOSED_MSG); return; }   // 사지 않은 빵집은 다른 상점처럼 밤·아침에 닫힘 (산 빵집은 언제나 열림)
   changeStage(BAKERY, null);
   S.char = { ...BAKERY_IN }; positionChar();
   showBubble('🥐 빵집', S.bakery ? '내 빵집이에요! 고소한 빵 냄새가 가득해요.<br>🍞 빵집 주인을 누르면 감귤 2개로 맛있는 감귤빵을 만들어 줘요<br>🪑 안쪽 창가 의자 옆에서 쉬면 10초마다 체력이 10% 회복돼요<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>'
@@ -2830,6 +2833,7 @@ function nearFlowerExit() { return S.stage === FLOWER && Math.abs(S.char.x - FLO
 function nearFlorist() { return S.stage === FLOWER && Math.abs(S.char.x - FLORIST_FRONT.x) <= 10; }
 function enterFlower() {
   if (!rpg() || !S.running || S.stage !== SEOGWIPO) return;
+  if (shopClosed()) { showBubble(...SHOP_CLOSED_MSG); return; }   // 꽃집도 다른 상점처럼 밤·아침에 닫힘
   changeStage(FLOWER, null);
   S.char = { ...FLOWER_IN }; positionChar();
   showBubble('💐 꽃집', '꽃향기가 가득해요! 꽃집 주인을 누르면 노란 백년초 꽃을 살 수 있어요.<br><small>문을 누르거나, 문 앞에서 Z(ㅋ) 키를 누르면 나가요</small>');
@@ -4232,68 +4236,105 @@ function artBakery() {
     ${rope}
   </svg>`;
 }
-// 9-3 꽃집 안: 연분홍 벽과 흰 나무 징두리, 테라코타 바닥. 왼쪽 유리문, 뒤쪽 꽃 선반과 양동이 꽃, 가운데 꽃 계산대, 오른쪽 창가의 백년초 화분
+// 9-3 꽃집 안 (고급 플라워 부티크): 짙은 세이지 벽과 크림색 징두리 판넬·금빛 몰딩, 대리석 바닥, 왼쪽 황동 유리문,
+// 뒤쪽 유리 꽃 냉장 진열장, 가운데 대리석 상판 계산대와 황동 펜던트 등, 왼쪽 큰 도자기 화병 꽃꽂이, 오른쪽 아치 창과 흰 도자기 화분의 백년초
 function artFlower() {
   const R = i => prand(i + 52000), f = v => v.toFixed(1);
-  let tiles = '';
+  // 대리석 바닥: 원근 줄마다 크림·회백 타일과 옅은 결
+  let floor = '';
   for (let r = 0; r < 7; r++) {
-    const y0 = 440 + r * r * 4.2 + r * 14, y1 = Math.min(720, 440 + (r + 1) * (r + 1) * 4.2 + (r + 1) * 14);
-    for (let c = 0; c < 11; c++) tiles += `<rect x="${c * 100 + (r % 2) * 50 - 50}" y="${f(y0)}" width="100" height="${f(y1 - y0)}" fill="${['#c97b5a', '#d58a68', '#bf7252'][(r + c) % 3]}" stroke="#a65f43" stroke-width="2"/>`;
+    const y0 = 440 + r * r * 4.2 + r * 14, y1 = Math.min(720, 440 + (r + 1) * (r + 1) * 4.2 + (r + 1) * 14), n = 8;
+    for (let c = 0; c < n; c++) {
+      const x0 = c * 1000 / n;
+      floor += `<rect x="${f(x0)}" y="${f(y0)}" width="${f(1000 / n)}" height="${f(y1 - y0)}" fill="${(r + c) % 2 ? '#e9e4da' : '#f6f2ea'}" stroke="#cfc6b6" stroke-width="1.2"/>`;
+      floor += `<path d="M${f(x0 + R(r * 9 + c) * 60)} ${f(y0 + 2)} Q${f(x0 + 70)} ${f((y0 + y1) / 2)} ${f(x0 + 40 + R(r * 9 + c + 50) * 80)} ${f(y1 - 2)}" stroke="#bdb3a2" stroke-width="1" fill="none" opacity=".45"/>`;
+    }
   }
-  const bloom = (x, y, c, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-6" rx="4.2" ry="6.5" transform="rotate(${a})" fill="${c}"/>`).join('')}<circle r="3.4" fill="#ffe27a"/></g>`;
-  const tulip = (x, y, c) => `<path d="M${x} ${y + 34} V${y + 6}" stroke="#3f7f36" stroke-width="3"/><path d="M${x - 7} ${y + 6} Q${x - 8} ${y - 10} ${x} ${y - 6} Q${x + 8} ${y - 10} ${x + 7} ${y + 6} Q${x} ${y + 12} ${x - 7} ${y + 6} Z" fill="${c}"/>`;
-  const cols = ['#ff6f91', '#ffd23f', '#ff9a3c', '#c77dff', '#ffffff', '#ff4f5e'];
-  // 뒤쪽 꽃 선반 3칸: 화분마다 다른 꽃
-  let shelves = '';
-  [170, 240, 310].forEach((y, r) => {
-    shelves += `<rect x="560" y="${y}" width="250" height="10" rx="2" fill="#f4efe6"/><rect x="560" y="${y + 10}" width="250" height="4" fill="#bdb3a3" opacity=".6"/>`;
-    for (let i = 0; i < 5; i++) { const x = 585 + i * 50; shelves += `<path d="M${x - 13} ${y - 22} h26 l-4 22 h-18 Z" fill="${i % 2 ? '#c6704f' : '#e2e2dc'}"/><ellipse cx="${x}" cy="${y - 34}" rx="16" ry="12" fill="#4d8b3e"/>` + bloom(x - 6, y - 38, cols[(i + r) % 6], .8) + bloom(x + 7, y - 33, cols[(i + r + 2) % 6], .7); }
+  // 꽃 그리기: 장미(겹꽃잎), 수국(작은 꽃 송이), 튤립, 유칼립투스 잎
+  const rose = (x, y, c, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})"><circle r="9" fill="${c}"/><path d="M-6 2 Q-2 -8 6 -3 M-4 5 Q4 4 6 -1 M-2 -3 Q2 -6 3 0" stroke="#00000033" stroke-width="1.3" fill="none"/><circle r="9" fill="url(#flRose)"/></g>`;
+  const hydra = (x, y, c, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})">` + Array.from({ length: 11 }, (_, k) => { const a = k * 2.4, d = 3 + (k % 4) * 2.6; return `<g transform="translate(${f(Math.cos(a) * d)} ${f(Math.sin(a) * d * .8)})">${[0, 90, 180, 270].map(t => `<ellipse cx="0" cy="-2.2" rx="1.8" ry="2.4" transform="rotate(${t})" fill="${c}"/>`).join('')}</g>`; }).join('') + '</g>';
+  const tulip = (x, y, c, h = 34) => `<path d="M${x} ${y + h} V${y + 6}" stroke="#3d6b3a" stroke-width="2.6"/><path d="M${x - 6} ${y + 6} Q${x - 7} ${y - 8} ${x} ${y - 5} Q${x + 7} ${y - 8} ${x + 6} ${y + 6} Q${x} ${y + 11} ${x - 6} ${y + 6} Z" fill="${c}"/>`;
+  const euca = (x, y, len, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0 V${-len}" stroke="#6f8f7c" stroke-width="2"/>${Array.from({ length: Math.round(len / 12) }, (_, k) => `<ellipse cx="${k % 2 ? 5 : -5}" cy="${-8 - k * 12}" rx="5" ry="4" fill="#8fb3a0"/>`).join('')}</g>`;
+  const pinks = ['#f4a6b8', '#e9879e', '#fbd3dc', '#fff4ee', '#d9a7e0', '#f6c27a'];
+  // 유리 꽃 냉장 진열장: 세 칸에 꽃다발 화병
+  let cooler = '';
+  [210, 300, 390].forEach((y, r) => {
+    cooler += `<rect x="572" y="${y}" width="216" height="6" fill="#d8e2e2"/>`;
+    for (let i = 0; i < 4; i++) {
+      const x = 600 + i * 54, c = pinks[(i + r * 2) % 6];
+      cooler += `<path d="M${x - 10} ${y} q-3 -16 3 -26 h14 q6 10 3 26 Z" fill="#cfe3ea" opacity=".75" stroke="#a9c3cc" stroke-width="1"/>` + euca(x - 6, y - 24, 30, -18) + euca(x + 6, y - 24, 28, 16)
+        + (i % 2 ? hydra(x, y - 44, c, .95) : rose(x - 6, y - 42, c, .75) + rose(x + 7, y - 46, pinks[(i + r + 3) % 6], .7) + rose(x, y - 54, c, .65));
+    }
   });
-  // 바닥의 꽃 양동이 4개
-  let buckets = '';
-  [[190, 470], [250, 486], [310, 470], [370, 486]].forEach(([x, y], i) => {
-    let st = '';
-    for (let j = 0; j < 5; j++) st += tulip(x - 16 + j * 8, y - 70 - (j % 2) * 10, cols[(i * 2 + j) % 6]);
-    buckets += st + `<path d="M${x - 26} ${y - 40} h52 l-6 46 h-40 Z" fill="#9aa7b0"/><path d="M${x - 26} ${y - 40} h52" stroke="#d9e1e6" stroke-width="4"/><ellipse cx="${x}" cy="${y + 7}" rx="22" ry="4" fill="#000" opacity=".15"/>`;
-  });
-  // 백년초(손바닥선인장) 큰 화분: 납작한 마디 위로 노란 꽃
-  const pad = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})" fill="#4f8f3a" stroke="#3a6e2a" stroke-width="2"/>` + Array.from({ length: 5 }, (_, k) => `<circle cx="${f(x + (R(x + k) - .5) * rx)}" cy="${f(y + (R(y + k) - .5) * ry)}" r="1.6" fill="#c8dfa8"/>`).join('');
+  // 큰 도자기 화병 꽃꽂이 (왼쪽 바닥)
+  const bigVase = (x, y, glaze, s) => {
+    let g = euca(x - 10, y - 70, 70 * s, -34) + euca(x + 10, y - 70, 66 * s, 30) + euca(x, y - 70, 80 * s, 4);
+    for (let k = 0; k < 7; k++) { const a = -1.2 + k * .4; g += rose(x + Math.sin(a) * 34 * s, y - 92 * s - Math.cos(a) * 26 * s, pinks[(k + (glaze === '#2f4f45' ? 1 : 3)) % 6], .9 * s); }
+    g += hydra(x - 22 * s, y - 80 * s, '#c9d7f2', .9 * s) + hydra(x + 24 * s, y - 78 * s, '#fbd3dc', .9 * s);
+    return g + `<ellipse cx="${x}" cy="${y + 4}" rx="${34 * s}" ry="${7 * s}" fill="#000" opacity=".16"/><path d="M${x - 16 * s} ${y - 70 * s} q-30 ${34 * s} -8 ${70 * s} h${48 * s} q22 ${-36 * s} -8 ${-70 * s} Z" fill="${glaze}"/><path d="M${x - 10 * s} ${y - 62 * s} q-16 ${26 * s} -4 ${54 * s}" stroke="#ffffff55" stroke-width="${3 * s}" fill="none"/><rect x="${x - 17 * s}" y="${y - 74 * s}" width="${34 * s}" height="${6 * s}" rx="2" fill="#c9a24a"/>`;
+  };
+  // 백년초(손바닥선인장): 흰 도자기 화분, 금빛 테
+  const pad = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})" fill="#4f8f3a" stroke="#3a6e2a" stroke-width="2"/><ellipse cx="${x - rx * .3}" cy="${y - ry * .2}" rx="${rx * .45}" ry="${ry * .55}" transform="rotate(${a} ${x} ${y})" fill="#6fb24f" opacity=".45"/>` + Array.from({ length: 5 }, (_, k) => `<circle cx="${f(x + (R(x + k) - .5) * rx)}" cy="${f(y + (R(y + k) - .5) * ry)}" r="1.6" fill="#d7e8bd"/>`).join('');
   const yflow = (x, y) => `<g transform="translate(${x} ${y})">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="0" cy="-8" rx="5.5" ry="8.5" transform="rotate(${a})" fill="#ffd21f" stroke="#e7a800" stroke-width="1"/>`).join('')}<circle r="5" fill="#f3b400"/><circle r="2.6" fill="#c9e36a"/></g>`;
-  const cactus = `<path d="M850 640 h110 l-12 66 h-86 Z" fill="#c6704f"/><rect x="844" y="630" width="122" height="16" rx="4" fill="#d9825f"/>`
-    + pad(905, 560, 30, 52, 0) + pad(870, 512, 22, 36, -28) + pad(940, 505, 22, 36, 26) + pad(905, 470, 18, 30, 4) + yflow(870, 474) + yflow(942, 466) + yflow(905, 438);
+  const cactus = pad(905, 560, 30, 52, 0) + pad(870, 512, 22, 36, -28) + pad(940, 505, 22, 36, 26) + pad(905, 470, 18, 30, 4) + yflow(870, 474) + yflow(942, 466) + yflow(905, 438)
+    + `<ellipse cx="905" cy="704" rx="66" ry="9" fill="#000" opacity=".15"/><path d="M852 612 h106 q-2 70 -20 92 h-66 q-18 -22 -20 -92 Z" fill="#f7f4ee" stroke="#d9d2c4" stroke-width="2"/><rect x="846" y="604" width="118" height="12" rx="5" fill="#c9a24a"/><path d="M864 626 q4 50 18 70" stroke="#ffffff" stroke-width="4" fill="none" opacity=".8"/>`;
   return `
   <svg class="art" viewBox="0 0 1000 720" preserveAspectRatio="none">
-    <!-- 벽: 연분홍과 흰 나무 징두리 -->
-    <rect x="0" y="0" width="1000" height="440" fill="#f7dfe3"/>
-    ${Array.from({ length: 26 }, (_, i) => `<circle cx="${20 + i * 40}" cy="${40 + (i % 3) * 70}" r="3" fill="#f0c3cc" opacity=".7"/>`).join('')}
-    <rect x="0" y="310" width="1000" height="130" fill="#fbf8f3"/>${Array.from({ length: 34 }, (_, i) => `<rect x="${i * 30}" y="318" width="3" height="122" fill="#e6ded2"/>`).join('')}
-    <rect x="0" y="304" width="1000" height="8" fill="#e9e1d4"/>
-    ${tiles}<rect x="0" y="434" width="1000" height="8" fill="#8f5139"/>
-    <!-- 가게 이름판과 꽃 넝쿨 -->
-    <rect x="330" y="40" width="300" height="62" rx="31" fill="#fff" stroke="#e58aa0" stroke-width="4"/>
-    <text x="480" y="83" font-size="32" text-anchor="middle" font-weight="900" fill="#b4406a" font-family="Georgia,serif">🌼 바당 꽃집</text>
-    <path d="M330 72 Q300 110 312 160 M630 72 Q660 110 648 160" stroke="#4d8b3e" stroke-width="3" fill="none"/>
-    ${bloom(312, 160, '#ff6f91', .9)}${bloom(648, 160, '#ffd23f', .9)}${bloom(320, 118, '#c77dff', .7)}${bloom(640, 118, '#ff9a3c', .7)}
-    <!-- 출입문 (왼쪽) -->
-    <rect x="40" y="200" width="120" height="244" rx="6" fill="#f4efe6" stroke="#c9bfae" stroke-width="6"/>
-    <rect x="56" y="216" width="88" height="200" rx="4" style="fill:var(--win-sky,#bfe6ff)"/><rect x="56" y="216" width="88" height="200" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
-    <path d="M64 226 L92 226 L64 270 Z" fill="#fff" opacity=".35"/>
-    <rect x="70" y="300" width="60" height="26" rx="4" fill="#fff" stroke="#e58aa0" stroke-width="2"/><text x="100" y="319" font-size="15" text-anchor="middle" font-weight="900" fill="#b4406a">OPEN</text>
-    <circle cx="138" cy="330" r="6" fill="#c9a24a"/>
-    <!-- 뒤쪽 꽃 선반 -->
-    ${shelves}
-    <!-- 오른쪽 창문: 바깥 서귀포 하늘 -->
-    <rect x="840" y="120" width="130" height="150" rx="8" style="fill:var(--win-sky,#bfe6ff)" stroke="#f4efe6" stroke-width="10"/>
-    <rect x="845" y="125" width="120" height="140" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
-    <line x1="905" y1="120" x2="905" y2="270" stroke="#f4efe6" stroke-width="7"/><line x1="840" y1="195" x2="970" y2="195" stroke="#f4efe6" stroke-width="7"/>
-    <!-- 매단 화분 -->
-    ${[220, 470].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="120" stroke="#9c8a74" stroke-width="2"/><path d="M${x - 20} 120 h40 l-6 24 h-28 Z" fill="#e2e2dc"/><path d="M${x - 16} 140 Q${x - 30} 180 ${x - 22} 210 M${x + 14} 140 Q${x + 30} 176 ${x + 20} 200" stroke="#4d8b3e" stroke-width="3" fill="none"/>${bloom(x - 22, 210, '#ff6f91', .6)}${bloom(x + 20, 200, '#ffffff', .6)}`).join('')}
-    <!-- 꽃 계산대 -->
-    <rect x="430" y="372" width="250" height="18" rx="4" fill="#fbf8f3" stroke="#d8cfc0" stroke-width="2"/>
-    <rect x="438" y="390" width="234" height="80" fill="#e8b4bf"/>${[450, 510, 570, 630].map(x => `<rect x="${x}" y="400" width="40" height="60" rx="4" fill="none" stroke="#d0909f" stroke-width="3"/>`).join('')}
-    <path d="M454 372 l16 -40 l16 40 Z" fill="#fbe9c6" stroke="#d8bf8f" stroke-width="2"/>${bloom(462, 330, '#ff4f5e', .7)}${bloom(476, 326, '#ffd23f', .7)}${bloom(470, 316, '#c77dff', .6)}
-    <rect x="620" y="346" width="34" height="26" rx="4" fill="#4a4a4a"/><rect x="624" y="350" width="26" height="10" fill="#9fe0a0"/>
-    ${buckets}
+    <defs>
+      <linearGradient id="flWall" x2="0" y2="1"><stop offset="0" stop-color="#3e5a4c"/><stop offset="1" stop-color="#4d6b5b"/></linearGradient>
+      <linearGradient id="flBrass" x2="0" y2="1"><stop offset="0" stop-color="#f1d58a"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8f6d24"/></linearGradient>
+      <linearGradient id="flMarble" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dcd6cb"/></linearGradient>
+      <linearGradient id="flGlass" x2="1" y2="1"><stop offset="0" stop-color="#e8f4f6" stop-opacity=".35"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#cfe6ea" stop-opacity=".3"/></linearGradient>
+      <radialGradient id="flRose" cx=".4" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
+      <radialGradient id="flGlow"><stop offset="0" stop-color="#fff3cf" stop-opacity=".75"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></radialGradient>
+    </defs>
+    <!-- 벽: 짙은 세이지 + 은은한 세로 결, 위쪽 금빛 몰딩 -->
+    <rect x="0" y="0" width="1000" height="440" fill="url(#flWall)"/>
+    ${Array.from({ length: 25 }, (_, i) => `<rect x="${i * 40 + 18}" y="20" width="2" height="280" fill="#ffffff" opacity=".05"/>`).join('')}
+    <rect x="0" y="0" width="1000" height="16" fill="#2f4a3d"/><rect x="0" y="16" width="1000" height="4" fill="url(#flBrass)"/>
+    <!-- 징두리: 크림색 판넬과 금빛 테두리 -->
+    <rect x="0" y="300" width="1000" height="140" fill="#f1ebdf"/>
+    ${Array.from({ length: 12 }, (_, i) => `<rect x="${i * 84 + 12}" y="318" width="64" height="104" rx="3" fill="none" stroke="#d8cdb8" stroke-width="3"/><rect x="${i * 84 + 18}" y="324" width="52" height="92" rx="2" fill="none" stroke="#c9a24a" stroke-width="1" opacity=".55"/>`).join('')}
+    <rect x="0" y="294" width="1000" height="8" fill="url(#flBrass)"/>
+    ${floor}<rect x="0" y="434" width="1000" height="8" fill="#2f4a3d"/><rect x="0" y="440" width="1000" height="2" fill="#c9a24a" opacity=".7"/>
+    <ellipse cx="520" cy="610" rx="260" ry="62" fill="#b7a58a" opacity=".22"/><ellipse cx="520" cy="610" rx="244" ry="54" fill="none" stroke="#c9a24a" stroke-width="2" opacity=".45"/>
+    <!-- 가게 이름판: 짙은 초록 판에 금빛 글자 -->
+    <rect x="330" y="40" width="300" height="70" rx="8" fill="#1f3a30" stroke="url(#flBrass)" stroke-width="4"/>
+    <text x="480" y="66" font-size="12" text-anchor="middle" letter-spacing="6" fill="#c9a24a" font-family="Georgia,serif">BADANG FLEUR</text>
+    <text x="480" y="97" font-size="28" text-anchor="middle" font-weight="900" fill="#f1d58a" font-family="'Nanum Myeongjo','Noto Serif KR',Georgia,serif">바당 꽃집</text>
+    ${euca(334, 104, 46, -40)}${euca(626, 104, 46, 40)}${rose(338, 104, '#f4a6b8', .9)}${rose(622, 104, '#fbd3dc', .9)}
+    <!-- 출입문 (왼쪽): 황동 틀 유리문 -->
+    <rect x="38" y="196" width="124" height="248" rx="4" fill="url(#flBrass)"/>
+    <rect x="52" y="210" width="96" height="214" rx="2" style="fill:var(--win-sky,#bfe6ff)"/><rect x="52" y="210" width="96" height="214" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <rect x="52" y="210" width="96" height="214" fill="url(#flGlass)"/><path d="M60 220 L92 220 L60 272 Z" fill="#fff" opacity=".3"/>
+    <rect x="70" y="296" width="60" height="26" rx="13" fill="#1f3a30" stroke="#c9a24a" stroke-width="2"/><text x="100" y="314" font-size="13" text-anchor="middle" font-weight="800" letter-spacing="2" fill="#f1d58a">OPEN</text>
+    <rect x="136" y="316" width="6" height="40" rx="3" fill="#8f6d24"/>
+    <!-- 유리 꽃 냉장 진열장 -->
+    <rect x="560" y="120" width="240" height="316" rx="6" fill="#26332f"/>
+    <rect x="572" y="132" width="216" height="290" fill="#cfdfdb"/>
+    ${cooler}
+    <rect x="572" y="132" width="216" height="290" fill="url(#flGlass)"/><rect x="572" y="132" width="216" height="8" fill="#fffbe6" opacity=".9"/>
+    <line x1="680" y1="132" x2="680" y2="422" stroke="#26332f" stroke-width="5"/><rect x="672" y="250" width="4" height="50" rx="2" fill="#c9a24a"/><rect x="684" y="250" width="4" height="50" rx="2" fill="#c9a24a"/>
+    <path d="M590 140 L620 140 L580 220 Z" fill="#fff" opacity=".25"/><path d="M700 140 L716 140 L690 190 Z" fill="#fff" opacity=".2"/>
+    <!-- 오른쪽 아치 창: 바깥 서귀포 하늘, 황동 창살 -->
+    <path d="M832 300 V180 A68 68 0 0 1 968 180 V300 Z" style="fill:var(--win-sky,#bfe6ff)"/>
+    <path d="M832 300 V180 A68 68 0 0 1 968 180 V300 Z" fill="#0b1030" style="opacity:var(--win-dark,0)"/>
+    <path d="M832 300 V180 A68 68 0 0 1 968 180 V300 Z" fill="none" stroke="url(#flBrass)" stroke-width="8"/>
+    <path d="M900 112 V300 M832 210 H968 M856 134 L900 180 L944 134" stroke="#c9a24a" stroke-width="3" fill="none"/>
+    <rect x="822" y="300" width="156" height="10" rx="2" fill="#e9e1d4"/>
+    <!-- 황동 펜던트 등 -->
+    ${[390, 540].map(x => `<line x1="${x}" y1="20" x2="${x}" y2="150" stroke="#8f6d24" stroke-width="2"/><ellipse cx="${x}" cy="200" rx="110" ry="70" fill="url(#flGlow)"/><circle cx="${x}" cy="166" r="16" fill="#fff6dc" opacity=".95"/><path d="M${x - 22} 166 A22 22 0 0 1 ${x + 22} 166 Z" fill="url(#flBrass)"/><rect x="${x - 4}" y="140" width="8" height="8" fill="#8f6d24"/>`).join('')}
+    <!-- 계산대: 짙은 초록 판넬, 대리석 상판, 금빛 테 -->
+    <rect x="410" y="384" width="250" height="88" fill="#2f4f45"/>
+    ${[422, 484, 546, 608].map(x => `<rect x="${x}" y="394" width="46" height="66" rx="2" fill="none" stroke="#c9a24a" stroke-width="1.6" opacity=".8"/>`).join('')}
+    <rect x="400" y="368" width="270" height="18" rx="3" fill="url(#flMarble)"/><path d="M420 372 q40 8 90 2 t110 6" stroke="#bdb3a2" stroke-width="1" fill="none"/><rect x="400" y="384" width="270" height="3" fill="url(#flBrass)"/>
+    <!-- 계산대 위: 포장지 꽃다발, 황동 종, 작은 꽃병 -->
+    <path d="M430 368 l18 -50 l18 50 Z" fill="#e8dcc6" stroke="#c9b694" stroke-width="1.5"/>${rose(440, 322, '#e9879e', .7)}${rose(456, 318, '#fbd3dc', .7)}${rose(448, 308, '#f4a6b8', .65)}<path d="M440 352 q8 6 16 0" stroke="#c9a24a" stroke-width="2" fill="none"/>
+    <path d="M628 368 q-2 -10 4 -18 h10 q6 8 4 18 Z" fill="#cfe3ea" opacity=".8"/>${tulip(632, 318, '#f6c27a', 34)}${tulip(642, 322, '#f4a6b8', 30)}
+    <path d="M590 368 q0 -14 12 -14 q12 0 12 14 Z" fill="url(#flBrass)"/><rect x="600" y="350" width="4" height="5" fill="#8f6d24"/>
+    <!-- 왼쪽 바닥: 큰 도자기 화병 꽃꽂이 -->
+    ${bigVase(230, 520, '#2f4f45', 1)}${bigVase(330, 540, '#f7f4ee', .85)}
+    <!-- 오른쪽: 백년초 -->
     ${cactus}
   </svg>`;
 }
@@ -5439,7 +5480,7 @@ function shopTick() {
     S.shopShut = closed;
     if ($('#mapModal').classList.contains('show')) renderMap();
   }
-  if (soon && !S.shopWarned) showBubble(`⏰ ${SHOP_WARN}초 뒤면 밤이에요!`, '밤이 되면 모든 상점이 문을 닫아요.' + (S.stage === SHOP || S.stage === WARE ? '<br>살 것이 있으면 서두르세요. 문을 닫으면 밖으로 나가게 돼요.' : ''));
+  if (soon && !S.shopWarned) showBubble(`⏰ ${SHOP_WARN}초 뒤면 밤이에요!`, '밤이 되면 모든 상점이 문을 닫아요.' + (S.stage === SHOP || S.stage === WARE || S.stage === FLOWER || S.stage === BAKERY && !S.bakery ? '<br>살 것이 있으면 서두르세요. 문을 닫으면 밖으로 나가게 돼요.' : ''));
   S.shopWarned = soon;
   setHTML($('#shopWarn'), soon ? `⏰ ${Math.ceil(left)}초 뒤 밤이 되면 문을 닫아요!` : '');   // 상점 창이 말풍선을 가리므로 창 안에도 표시
 }
@@ -6801,7 +6842,7 @@ const I18N_EN = [
   ['🌼 1개 사기', '🌼 Buy 1'],
   ['🌼 {0}개 사기', '🌼 Buy {0}'],
   ['🌼 백년초 꽃 {0}개를 샀어요!', '🌼 You bought {0} Baengnyeoncho flower(s)!'],
-  ['제주 바닷가 백년초의 노란 꽃. 먹을 수는 없고, 되팔 수도 없어요', 'A yellow flower of the Jeju shore\'s Baengnyeoncho cactus. You can\'t eat it or sell it back'],
+  ['제주 바닷가 백년초의 노란 꽃. 먹거나 되팔 수 없어요', 'A yellow flower of the Jeju shore\'s Baengnyeoncho cactus. You can\'t eat it or sell it back'],
   ['🧺 기타 소모품', '🧺 Other Supplies'],
   ['백년초 꽃', 'Baengnyeoncho Flower'],
   ['맛있는 감귤빵 만들기', 'Bake Delicious Tangerine Bread'],
