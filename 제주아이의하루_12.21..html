@@ -789,6 +789,9 @@ const SHOP_IN = { x: 13, y: 76 };      // 상점 안 출입문 앞
 function floorTop() { return S.stage === CABIN || S.stage === SHOP || S.stage === WARE ? 64 : S.stage === TUNNEL ? 44 : 32; }   // 걸을 수 있는 맨 위 높이(y %): 실내는 바닥만
 const CABIN_DOOR = { x: 85, y: 48 };   // 중산간 마구간 문 앞 (장면 기준 %)
 const CABIN_IN = { x: 13, y: 76 };     // 오두막 안 출입문 앞
+// 중산간 오두막 그림(마구간 집)과 문 앞 둘레 (장면 기준 %): 이 안에서 Z(ㅋ)를 누르면 오두막으로 들어감. 코인·수집품은 놓지 않음
+const CABIN_AREA = { x0: 75, x1: 95, y0: 26, y1: 52 };
+function inCabinArea(p) { return p.x >= CABIN_AREA.x0 && p.x <= CABIN_AREA.x1 && p.y >= CABIN_AREA.y0 && p.y <= CABIN_AREA.y1; }
 // 물류창고: 중산간 상점 안 오른쪽 바닥의 사다리와 그 앞, 창고 안 사다리 앞. 어둠 때문에 30초마다 체력 -5% 또는 -10% (체력 10% 이하면 줄지 않음)
 const WARE = 13, WARE_LADDER = { x: 90, y: 72 }, WARE_DOOR = { x: 82, y: 80 };
 const WARE_NAMES = { 2: '3-3. 제주시 물류창고', [SEO]: '5-3. 서귀포 물류창고' };
@@ -1669,7 +1672,7 @@ function startGame(dongIdx) {
   for (const s of [1, 2, 3]) {   // 키우기의 붉은오름에는 수집물이 없음
     // 김녕 바닷가 수집물은 해안도로 위(와 바로 옆)에는 두지 않음
     // 중산간 돌담·한라산 절벽에도 두지 않음
-    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
+    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && inCabinArea(p)) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
     STAGES[s].items.forEach((it, k) => S.stages[s].items.push({ emoji: it[0], name: it[1], desc: it[2], x: pts[k].x, y: pts[k].y, found: false }));
   }
 
@@ -2701,6 +2704,8 @@ function drawFarHalla() {
 }
 
 // 7스테이지 남원읍: 감귤 과수원. 뒤로 오름과 삼나무 방풍림, 줄지어 선 귤밭. 과일나무(FRUIT_TREES) 밑동에 맞춰 흙과 그늘을 그림
+const ORCH_LANES = [57, 76, 95.5], LANE_MID = 76;   // 남원읍 나무 줄 사이 흙길의 높이(%). 가운데 길은 2배 넓이
+function laneW(y) { return y === LANE_MID ? 2 : 1; }
 function artOrchard() {
   const [W, H] = sceneSize(), n1 = v => +v.toFixed(1), u = H / 480, sx = clamp(W / 956, .55, 1), hz = H * .325, R = i => prand(i + 17000);
   const X = v => W * v / 100, Y = v => H * v / 100, k = Math.max(.68, sx), tw = 1.2 * clamp(window.innerWidth * 0.066, 42, 60);   // tw: 과일나무 그림의 폭(px)
@@ -2741,7 +2746,8 @@ function artOrchard() {
   let patches = '', lanes = '', ring = '', fallen = '', tufts = '', light = '', flowers = '';
   for (let i = 0; i < 60; i++) { const y = .45 + R(i + 5000) * .55, q = .4 + y; patches += `<ellipse cx="${n1(R(i + 5100) * W)}" cy="${n1(y * H)}" rx="${n1((24 + R(i + 5200) * 70) * q * sx)}" ry="${n1((4 + R(i + 5300) * 7) * q * u)}" fill="${['#bccd72', '#56822f', '#8bab45', '#4a7529'][i % 4]}" opacity=".24"/>`; }
   const rut = (y, x0, w, o) => { let a = '', b = ''; for (let i = 0; i <= 50; i++) { const x = x0 + (W + 10 - x0) * i / 50, m = Y(y) + o + Math.sin(i / 5 + y) * 2; a += `${i ? 'L' : 'M'}${n1(x)} ${n1(m - w * (.35 + R(i + y * 9 + 5400) * .25))} `; b = `L${n1(x)} ${n1(m + w * (.35 + R(i + y * 7 + 5500) * .25))} ` + b; } return `<path d="${a}${b}Z" fill="url(#osoil)"/>`; };
-  [57, 76, 95.5].forEach(y => { lanes += `<rect x="${n1(X(11))}" y="${n1(Y(y) - 9 * u)}" width="${W}" height="${n1(18 * u)}" fill="#a3ad5c" opacity=".28"/>` + rut(y, X(10), 7 * u, -5.5 * u) + rut(y, X(10), 7 * u, 5.5 * u); });
+  // 나무 줄 사이의 흙길 3개. 가운데(LANE_MID) 길은 2배 넓이
+  ORCH_LANES.forEach(y => { const s = laneW(y); lanes += `<rect x="${n1(X(11))}" y="${n1(Y(y) - 9 * s * u)}" width="${W}" height="${n1(18 * s * u)}" fill="#a3ad5c" opacity=".28"/>` + rut(y, X(10), 7 * s * u, -5.5 * s * u) + rut(y, X(10), 7 * s * u, 5.5 * s * u) + (s > 1 ? rut(y, X(10), 7 * s * u, 0) : ''); });   // 넓은 길은 가운데도 흙으로 채움
   const yard = `<path d="M${n1(X(5))} ${n1(Y(49))} L${n1(X(14.5))} ${n1(Y(49))} Q${n1(X(17))} ${n1(Y(58))} ${n1(X(14))} ${n1(Y(74))} Q${n1(X(13))} ${n1(Y(88))} ${n1(X(17))} ${n1(Y(100))} H${n1(X(2))} Q${n1(X(5.5))} ${n1(Y(84))} ${n1(X(3.5))} ${n1(Y(72))} Q${n1(X(1.5))} ${n1(Y(58))} ${n1(X(5))} ${n1(Y(49))} Z" fill="url(#osoil)"/>`;
   let pebbles = '';
   for (let i = 0; i < 70; i++) pebbles += `<ellipse cx="${n1(X(4 + R(i + 5600) * 10))}" cy="${n1(Y(51 + R(i + 5700) * 48))}" rx="${n1(.9 + R(i + 5800) * 2)}" ry="${n1(.7 + R(i + 5900) * .9)}" fill="${i % 2 ? '#7d6646' : '#dccba4'}" opacity=".7"/>`;
@@ -2753,7 +2759,7 @@ function artOrchard() {
   });
   for (let i = 0; i < Math.round(60 + W / 7); i++) {
     const x = R(i + 6400) * W, y = Y(47 + R(i + 6500) * 53), p = y / H * 100, h = (3 + (y / H - .4) * 13) * u;
-    if ((x < X(17) && x > X(1)) || (x < X(18) && onMidRoad(p)) || [57, 76, 95.5].some(v => Math.abs(p - v) < 2.4)) continue;   // 흙길에는 풀이 없음
+    if ((x < X(17) && x > X(1)) || (x < X(18) && onMidRoad(p)) || ORCH_LANES.some(v => Math.abs(p - v) < 2.4 * laneW(v))) continue;   // 흙길에는 풀이 없음
     for (let m = 0; m < 6; m++) { const a = `M${n1(x + m * h * .16)} ${n1(y)} q${n1((m - 2.5) * h * .05)} ${n1(-h * .5)} ${n1((m - 2.5) * h * .2)} ${n1(-h * (.7 + R(i * 6 + m + 6600) * .5))} `; if (m % 2) light += a; else tufts += a; }
     if (i % 3 === 0) flowers += `<circle cx="${n1(x + 5)}" cy="${n1(y - h * .5)}" r="1.1" fill="${i % 2 ? '#f7e57c' : '#fff'}"/>`;
   }
@@ -3948,6 +3954,7 @@ function pickUp() {
   else if (atExitDoor()) S.stage === CABIN ? exitCabin() : exitShop();   // 오두막·상점 안 출입문 앞: Z(ㅋ)로 밖으로
   else if (atLadder()) S.stage === WARE ? exitWare() : enterWare(S.shopFrom);   // 키우기 물류창고 사다리 앞: Z(ㅋ)로 내려가기·올라가기
   else if (nearPortal()) usePortal();   // 키우기 포탈 앞: Z(ㅋ)로 성산 일출봉 ↔ 서귀포 시내
+  else if (isMid(S.stage) && inCabinArea(S.char)) enterCabin(S.stage);   // 중산간 오두막 그림이나 문 앞: Z(ㅋ)로 오두막 안으로
   else { const f = shopAtEntrance(); if (f !== null) enterShop(f); }   // 상점 입구: Z(ㅋ)로 안으로
 }
 // Z(ㅋ) 키로 들어갈 수 있는 상점 입구: 문 앞이나 상점 건물 바로 옆이면 그 상점(enterShop에 넘길 값), 아니면 null
@@ -4163,7 +4170,7 @@ function placeCoins(s) {
   const W = scene.clientWidth, H = scene.clientHeight, indoor = s === CABIN || s === SHOP || s === WARE;
   const box = indoor ? { x0: 20, x1: 92, y0: 68, y1: 92 } : s === 0 ? { x0: 4, x1: 96, y0: 44, y1: 90 }
     : s === DEEP ? { x0: 20, x1: 82, y0: 40, y1: 92 } : s === TUNNEL ? { x0: 14, x1: 86, y0: 52, y1: 90 } : { x0: 7, x1: 93, y0: 42, y1: 90 };   // 제주물류터널: 길 위
-  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) || isHalla(s)) && !offWalls(s, p.y);
+  const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) && inCabinArea(p)) || ((isMid(s) || isHalla(s)) && !offWalls(s, p.y));   // 중산간 오두막 그림 위에는 코인 없음
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
   if (s === 0) things.push(S.coatItem);
