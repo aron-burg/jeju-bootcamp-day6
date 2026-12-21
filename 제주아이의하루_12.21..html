@@ -4933,7 +4933,8 @@ function updateSky() {
   paintSun(p, moon);
   const house = curHouse(), off = house != null && lightOffAt(house);   // 오두막 전등을 끄면 시간대에 따라 어두워짐 (라산이네는 침실·2층까지)
   scene.classList.toggle('lights-off', off);
-  els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : inTownShop() ? 0 : dark.toFixed(3);   // 빵집·꽃집 안은 밤에도 환함
+  const yardLit = S.stage === YARD && !lightOffAt(SEO);   // 한씨네 오두막 불이 켜져 있으면 뒷마당도 창문 불빛으로 조금 밝음 (밤 어둠 0.5 → 0.2)
+  els.night.style.opacity = cabin ? (off ? lightOffDark(p) : 0).toFixed(3) : inTownShop() ? 0 : (yardLit ? dark * .4 : dark).toFixed(3);   // 빵집·꽃집 안은 밤에도 환함
   if (els.stars) els.stars.style.opacity = cabin || inTownShop() ? 0 : starry;
   const lights = scene.querySelector('.city-lights');   // 1·2스테이지: 저녁이 깊어질수록 창문과 가로등이 켜짐
   if (lights) lights.style.opacity = clamp(dark * 2, 0, 1).toFixed(2);
