@@ -578,7 +578,7 @@
         • 🍁 <b>K(ㅏ)</b> · 키우기: 바로 가을 1일째 낮이 돼요. 되돌릴 수 없어요.
       </div>
       <button class="howto-btn" id="langBtn" data-noi18n>🌐 영어로 번역(ENG)</button>
-      <button class="howto-btn" id="musicBtn" data-noi18n>🎵 음악 듣기</button>
+      <button class="howto-btn" id="musicBtn" data-noi18n>🔇 음악 끄기</button>
     </div>
   </section>
 
@@ -7641,16 +7641,15 @@ function playTitleMusic(e) {
   if (e && e.target && e.target.closest && e.target.closest('#musicBtn')) return;   // 음악 버튼은 버튼이 직접 처리함
   startTitleMusic();
 }
-// 타이틀의 음악 버튼: 재생을 기다리는 중이면 '음악 듣기', 나오는 중이면 '음악 끄기', 끈 뒤에는 '음악 켜기'(끈 곳부터 이어서). 곡이 끝나면 버튼을 숨김
+// 타이틀의 음악 버튼: 나오는 중(또는 재생을 기다리는 중)이면 '음악 끄기', 끈 뒤에는 '음악 켜기'(끈 곳부터 이어서). 곡이 끝나면 버튼을 숨김
+// 재생을 기다리는 중에 '음악 끄기'를 누르면, 그 뒤로 화면을 눌러도 음악이 나오지 않음
 function musicLabel() {
-  const b = $('#musicBtn'), en = I18N.lang === 'en', playing = titleMusicStarted && !TITLE_MUSIC.paused;
+  const b = $('#musicBtn'), en = I18N.lang === 'en';
   b.hidden = titleMusicEnded;
-  b.textContent = playing ? (en ? '🔇 Music Off' : '🔇 음악 끄기')
-    : titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기')
-    : (en ? '🎵 Play Music' : '🎵 음악 듣기');
+  b.textContent = titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기') : (en ? '🔇 Music Off' : '🔇 음악 끄기');
 }
 $('#musicBtn').onclick = () => {
-  if (titleMusicStarted && !TITLE_MUSIC.paused) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); musicLabel(); }
+  if (!titleMusicOff) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); musicLabel(); }
   else startTitleMusic();
 };
 TITLE_MUSIC.addEventListener('ended', () => { titleMusicEnded = true; musicLabel(); });
