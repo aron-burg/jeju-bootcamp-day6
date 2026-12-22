@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>제주 아이의 하루 설문</title>
+<style>
+  :root { color-scheme:light; --ink:#20262b; --soft:#56616a; --basalt:#33383d; --sea:#0f6f86; --foam:#e3f3f5;
+          --gyul:#f58a1f; --line:#c9d3d6; --sky:#a9def0; }
+  * { box-sizing:border-box; min-width:0; }
+  html, body { height:100%; margin:0; }
+  body { background:#cfe6ea; color:var(--ink); font:17px/1.5 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+         word-break:keep-all; overflow-wrap:anywhere; }
+  .phone { min-height:100%; max-width:480px; margin:0 auto; background:#fff; display:flex; flex-direction:column; }
+
+  /* 맨 위: 진행 바 (귤이 오른쪽으로 굴러감) */
+  header { position:sticky; top:0; z-index:3; background:#fff; padding:max(12px,env(safe-area-inset-top)) 20px 12px;
+           display:flex; align-items:center; gap:20px; }
+  .track { position:relative; flex:1; height:12px; border-radius:6px; background:#dbe4e6; }
+  .fill { height:100%; width:0; border-radius:6px; background:var(--gyul); transition:width .35s ease; }
+  .gyul { position:absolute; top:50%; left:0; width:28px; height:28px; margin:-15px 0 0 -14px; transition:left .35s ease; }
+  .count { font-weight:700; font-variant-numeric:tabular-nums; min-width:44px; text-align:right; }
+
+  /* 풍경: 답할수록 해가 하늘을 지나 저녁이 됨 */
+  .scene { display:block; width:100%; height:132px; background:var(--sky); transition:background-color .6s; }
+  .big .scene { height:min(40vh,320px); }
+  .sun { transition:transform .6s ease; }
+
+  main { flex:1; padding:22px 20px 24px; }
+  h1 { font-size:24px; line-height:1.35; margin:0 0 16px; outline:none; text-wrap:balance; }
+  .big h1 { font-size:32px; line-height:1.25; }
+  p { margin:0 0 14px; }
+  ul { margin:0; padding-left:20px; } li { margin-bottom:6px; }
+  fieldset { border:0; margin:0; padding:0; }
+  label { display:flex; align-items:center; gap:12px; min-height:52px; padding:10px 14px; margin-bottom:8px; cursor:pointer;
+          border:2px solid var(--line); border-radius:12px; background:#fff; -webkit-tap-highlight-color:transparent; }
+  .many label { min-height:46px; padding-block:7px; margin-bottom:6px; }
+  label:has(:checked) { border-color:var(--sea); background:var(--foam); font-weight:700; }
+  label:has(:focus-visible) { outline:3px solid var(--gyul); outline-offset:2px; }
+  input { appearance:none; flex:none; width:22px; height:22px; margin:0; border:2px solid #7c898f; border-radius:50%; outline:none; }
+  input:checked { border:7px solid var(--sea); }
+
+  footer { position:sticky; bottom:0; z-index:3; background:var(--basalt); padding:12px 20px max(12px,env(safe-area-inset-bottom)); }
+  .hint { color:#ffd9a8; font-weight:700; margin:0 0 8px; } .hint:empty { display:none; }
+  .row { display:flex; gap:10px; }
+  button { font:inherit; font-weight:700; min-height:54px; padding:8px 18px; border-radius:12px; cursor:pointer;
+           border:2px solid transparent; background:var(--gyul); color:#231300; flex:1; }
+  button.sub { flex:0 0 auto; background:transparent; color:#fff; border-color:#8b949a; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .note { background:var(--foam); border-radius:12px; padding:12px 14px; }
+  details { margin-top:4px; } summary { font-weight:700; color:var(--sea); cursor:pointer; padding:10px 0; min-height:44px; }
+  dl { margin:0; } dt { color:var(--soft); font-size:15px; } dd { margin:0 0 12px; font-weight:700; }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="phone big" id="app">
+  <header>
+    <div class="track" id="track" role="progressbar" aria-label="설문 진행" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+      <div class="fill" id="fill"></div>
+      <svg class="gyul" id="gyul" viewBox="0 0 28 28" aria-hidden="true">
+        <circle cx="14" cy="15.5" r="11.5" fill="#f58a1f"/><path d="M5 22a11.5 11.5 0 0 0 20-9 13 13 0 0 1-20 9Z" fill="#d96a0b"/>
+        <path d="M14 5c1-4 6-5 9-3-1 4-5 5-9 3Z" fill="#3c7d3a"/><circle cx="14" cy="5.5" r="1.5" fill="#2b5a2a"/>
+      </svg>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+
+  <!-- 한라산, 오름, 바다, 돌담 -->
+  <svg class="scene" viewBox="0 0 480 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <pattern id="wall" width="120" height="34" patternUnits="userSpaceOnUse" y="168">
+        <rect width="120" height="34" fill="#1d2023"/>
+        <g fill="#4a5056"><path d="M2 4q10-5 24-1l3 11-12 4-14-2Z"/><path d="M33 3l22-1 5 9-9 6-17-2Z"/><path d="M64 4q12-4 22 0l2 10-13 4-12-4Z"/><path d="M92 3l22-1 4 10-11 5-14-3Z"/>
+          <path d="M-8 22l20-3 6 10-10 5H-8Z"/><path d="M22 21q14-5 24 0l2 13H20Z"/><path d="M52 20l20 1 4 13H51Z"/><path d="M80 21q12-5 24-1l1 14H79Z"/><path d="M109 21l20-2v15h-21Z"/></g>
+        <g fill="#2b2f33"><circle cx="13" cy="10" r="1.6"/><circle cx="20" cy="7" r="1"/><circle cx="46" cy="9" r="1.6"/><circle cx="75" cy="10" r="1.4"/><circle cx="104" cy="8" r="1.6"/><circle cx="34" cy="27" r="1.6"/><circle cx="62" cy="28" r="1.4"/><circle cx="92" cy="27" r="1.6"/></g>
+      </pattern>
+    </defs>
+    <g class="sun" id="sun"><circle r="19" fill="#fff3c4"/><circle r="14" fill="#ffd75e"/></g>
+    <path d="M-20 140C60 128 130 92 190 62q12-7 22-5 14 8 30 1 12-4 24 4C330 98 410 130 500 140Z" fill="#5f93a3"/>
+    <path d="M212 57q14 8 30 1 12-4 24 4C330 98 410 130 500 140H300C290 110 262 84 212 57Z" fill="#4d8091"/>
+    <path d="M-10 146q46-44 78-42 12 6 26 0 34 2 74 42Z" fill="#6fa05a"/><path d="M94 104q34 2 74 42H112q4-24-18-42Z" fill="#588746"/>
+    <path d="M330 146q34-34 62-33 10 5 22 0 32 4 80 33Z" fill="#7dac62"/><path d="M414 113q32 4 80 33h-64q0-20-16-33Z" fill="#628f4b"/>
+    <rect y="139" width="480" height="63" fill="#1b8aa3"/>
+    <g fill="none" stroke="#8fd3dc" stroke-width="2" stroke-linecap="round"><path d="M30 152h46M130 158h60M250 151h38M330 159h64M428 152h30"/></g>
+    <g><path d="M222 150h34l-6 8h-22Z" fill="#f4f1e8"/><path d="M238 126v22h-15Z" fill="#fff"/><path d="M241 130v18h11Z" fill="#f58a1f"/></g>
+    <rect y="168" width="480" height="34" fill="url(#wall)"/>
+  </svg>
+
+  <main id="main" aria-live="off"></main>
+  <footer>
+    <p class="hint" id="hint" role="alert"></p>
+    <div class="row">
+      <button type="button" class="sub" id="back">이전</button>
+      <button type="button" id="next">시작하기</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+{
+  // 구글 폼(설문지.md)과 같은 문항
+  const EASE = ['아주 쉬움', '쉬움', '보통', '어려움', '아주 어려움'];
+  const QS = [
+    ['나이대를 골라 주세요(선택 사항이므로 고르지 않아도 괜찮습니다).', ['~9세', '10~14세', '15~19세', '20~24세', '25~29세', '30대 이상']],
+    ['이 게임을 주로 어떤 기기로 했나요?', ['휴대전화', '태블릿 PC / 아이패드 등', '컴퓨터(데스크톱/노트북)', '그 밖의 기기']],
+    ['게임을 하면서 느낀 점에 가장 가까운 것을 골라 주세요.', ['화면 보기가 불편했어요', '캐릭터 움직이기가 잘 안돼요(조작 불량)',
+      '수집물 찾기가 힘들었어요', '규칙 이해가 어려워요', '제한 시간이 불편했어요', '제주 퀴즈가 마음에 안 들어요',
+      '게임 오류가 있었어요', '불편한 점 없음']],
+    ['화면의 글씨 크기는 어땠나요?', ['작음', '조금 작음', '적당함', '조금 큼', '큼']],
+    ['캐릭터를 원하는 곳으로 움직이기는 어땠나요?', EASE],
+    ['수집물을 찾기는 어땠나요?', EASE],
+    ['게임 규칙을 이해하기는 어땠나요?', EASE],
+    ['게임의 제한 시간은 어땠나요?', ['많이 부족', '조금 부족', '적당', '조금 여유로움', '많이 여유로움']],
+  ];
+  const OPTIONAL = [0];   // 고르지 않아도 넘어갈 수 있는 문항 (1번)
+  // 답을 보낼 구글 폼. ENTRY 는 1~8번 문항의 폼 안 번호 (폼에서 문항이나 보기를 고치면 여기 QS 도 똑같이 고쳐야 응답이 저장됨)
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScyS5AIUb3Y3eZN4s3sAX1USrCGtiB7cBfEAro5G8EwVFhSUQ/formResponse';
+  const ENTRY = [307678624, 81634391, 1062463457, 1067246082, 848015016, 108022419, 1112998222, 12981991];
+  const SKY = ['#a9def0', '#a9def0', '#9fd8ee', '#9fd8ee', '#b5dbe6', '#d3d9cf', '#f0cfa6', '#f9bd87', '#f5a06f', '#f5a06f'];
+  const N = QS.length, DONE = N + 1, $ = id => document.getElementById(id);
+  let step = 0, ans = Array(N).fill(-1);   // step 0: 시작, 1~8: 문항, 9: 감사 화면
+
+  const INTRO = `<h1 tabindex="-1">「제주 아이의 하루」<br>이용 경험 설문지</h1>
+    <p>게임을 해 주셔서 감사합니다. 이 설문은 게임을 이용한 경험을 알아보려는 것입니다.</p>
+    <ul><li>모두 8문항이고, 1~2분쯤 걸립니다.</li><li>문항마다 <b>하나만</b> 골라 주세요.</li>
+    <li>정답은 없습니다. 느낀 그대로 골라 주세요.</li><li>이름과 연락처 등 개인정보는 묻지 않아요.</li></ul>`;
+  const picked = i => ans[i] < 0 ? '고르지 않음' : QS[i][1][ans[i]];
+  const question = i => `<fieldset class="${QS[i][1].length > 7 ? 'many' : ''}" aria-labelledby="q"><h1 id="q" tabindex="-1">${i + 1}. ${QS[i][0]}</h1>` +
+    QS[i][1].map((o, k) => `<label><input type="radio" name="q${i}" value="${k}"${ans[i] === k ? ' checked' : ''}>${o}</label>`).join('') + '</fieldset>';
+  const thanks = () => `<h1 tabindex="-1">폭싹 속았수다!</h1>
+    <p>“정말 수고하셨습니다”라는 뜻의 제주말이에요. 끝까지 답해 주셔서 감사합니다.</p>
+    <p class="note">고른 답을 보냈어요. 이제 화면을 닫아도 괜찮아요.</p>
+    <details open><summary>내가 고른 답</summary><dl>${QS.map(([q, o], i) => `<dt>${i + 1}. ${q}</dt><dd>${picked(i)}</dd>`).join('')}</dl></details>`;
+
+  function render() {
+    const done = step === DONE, t = Math.min(step, N) / N;
+    const answered = done ? N : Math.max(0, step - 1);
+    $('app').className = 'phone' + (step === 0 || done ? ' big' : '');
+    $('main').innerHTML = step === 0 ? INTRO : done ? thanks() : question(step - 1);
+    $('fill').style.width = $('gyul').style.left = answered / N * 100 + '%';
+    $('track').setAttribute('aria-valuenow', answered);
+    $('count').textContent = step === 0 ? '8문항' : done ? '완료' : `${step} / ${N}`;
+    document.querySelector('.scene').style.backgroundColor = SKY[step];
+    // 시작·감사 화면은 풍경 가운데만 보여서 해를 안쪽에 둠
+    $('sun').style.transform = step === 0 ? 'translate(155px, 38px)' : done ? 'translate(322px, 72px)'
+      : `translate(${50 + 380 * t}px, ${112 - Math.sin(Math.PI * (0.12 + 0.8 * t)) * 56}px)`;
+    $('hint').textContent = '';
+    $('back').hidden = step === 0 || done;
+    $('next').textContent = step === 0 ? '시작하기' : done ? '새로 시작하기' : step === N ? '제출하기' : '다음';
+    scrollTo(0, 0);
+  }
+  function go(s) { step = s; render(); document.querySelector('main h1').focus({ preventScroll: true }); }
+
+  $('main').addEventListener('change', e => { ans[step - 1] = +e.target.value; $('hint').textContent = ''; });
+  // 구글 폼은 다른 사이트에 결과를 알려 주지 않아서, 인터넷 연결이 끊긴 경우만 실패로 알 수 있음
+  function send() {
+    const body = new URLSearchParams({ fvv: 1, pageHistory: 0 });
+    ans.forEach((a, i) => { if (a >= 0) body.append('entry.' + ENTRY[i], QS[i][1][a]); });
+    return fetch(FORM, { method: 'POST', mode: 'no-cors', body });
+  }
+  let sending = false;
+  $('back').onclick = () => { if (!sending) go(step - 1); };
+  $('next').onclick = async () => {
+    if (sending) return;
+    if (step === DONE) { ans.fill(-1); go(0); return; }
+    if (step > 0 && ans[step - 1] < 0 && !OPTIONAL.includes(step - 1)) { $('hint').textContent = '하나를 골라 주세요.'; return; }
+    if (step === N) {
+      sending = true; $('next').textContent = '보내는 중…';
+      const picks = document.querySelector('fieldset'); picks.disabled = true;
+      try { await send(); }
+      catch {
+        picks.disabled = false; $('next').textContent = '다시 제출하기';
+        $('hint').textContent = '보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+        return;
+      } finally { sending = false; }
+    }
+    go(step + 1);
+  };
+  render();
+}
+</script>
+</body>
+</html>
