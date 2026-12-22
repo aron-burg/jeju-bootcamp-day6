@@ -50,8 +50,7 @@
   .memory-btn { margin-top:16px; font-size:15px; font-weight:700; }
   .memory-note { margin:8px auto 0; max-width:560px; font-size:12.5px; line-height:1.6; color:var(--muted); }
   .memory-note p { margin:0; } .memory-note p + p { margin-top:6px; }   /* 여행 기억 설명은 두 문단 */
-  #howtoRpgBtn, #cheatBtn, #langBtn, #musicBtn { display:block; margin:10px auto 0; }
-  #musicBtn[hidden] { display:none; }   /* 게임 방법(키우기)·치트키 설명·영어 번역은 게임 방법 아래로 한 줄씩 */
+  #howtoRpgBtn, #cheatBtn, #langBtn, #musicBtn { display:block; margin:10px auto 0; }   /* 게임 방법(키우기)·치트키 설명·영어 번역·음악 버튼은 게임 방법 아래로 한 줄씩 */
   .howto { max-width:560px; margin:16px auto 0; background:#fff; border-radius:16px; padding:14px 20px; text-align:left;
            font-size:14px; line-height:1.7; color:#4a4756; }
   .howto b { color:var(--ink); }
@@ -7641,15 +7640,19 @@ function playTitleMusic(e) {
   if (e && e.target && e.target.closest && e.target.closest('#musicBtn')) return;   // 음악 버튼은 버튼이 직접 처리함
   startTitleMusic();
 }
-// 타이틀의 음악 버튼: 나오는 중(또는 재생을 기다리는 중)이면 '음악 끄기', 끈 뒤에는 '음악 켜기'(끈 곳부터 이어서). 곡이 끝나면 버튼을 숨김
-// 재생을 기다리는 중에 '음악 끄기'를 누르면, 그 뒤로 화면을 눌러도 음악이 나오지 않음
+// 타이틀의 음악 버튼 (곡이 끝나도 숨지 않음)
+//  · 나오는 중(또는 첫 누름을 기다리는 중) → '음악 끄기'. 기다리는 중에 누르면 그 뒤로 화면을 눌러도 나오지 않음
+//  · 끈 뒤 → '음악 켜기' (끈 곳부터 이어서)
+//  · 곡이 끝난 뒤 → '음악 듣기' (처음부터 한 번 더, 반복 없이)
 function musicLabel() {
   const b = $('#musicBtn'), en = I18N.lang === 'en';
-  b.hidden = titleMusicEnded;
-  b.textContent = titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기') : (en ? '🔇 Music Off' : '🔇 음악 끄기');
+  b.textContent = titleMusicEnded ? (en ? '🎵 Play Music' : '🎵 음악 듣기')
+    : titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기')
+    : (en ? '🔇 Music Off' : '🔇 음악 끄기');
 }
 $('#musicBtn').onclick = () => {
-  if (!titleMusicOff) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); musicLabel(); }
+  if (titleMusicEnded) { titleMusicEnded = false; titleMusicOff = false; TITLE_MUSIC.currentTime = 0; startTitleMusic(); musicLabel(); }
+  else if (!titleMusicOff) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); musicLabel(); }
   else startTitleMusic();
 };
 TITLE_MUSIC.addEventListener('ended', () => { titleMusicEnded = true; musicLabel(); });
