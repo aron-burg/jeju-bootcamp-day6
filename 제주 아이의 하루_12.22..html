@@ -255,6 +255,9 @@
   .monster.urchin.hit .mon-body { animation:monHit .25s; }
   @keyframes urchinBreath { from { transform:scale(1); } to { transform:scale(1.05,.97); } }
   .urchin-ic svg { display:inline-block; width:1.5em; height:auto; vertical-align:-.3em; }
+  /* 중독: 캐릭터 둘레의 원 밖을 덮는 어둠 (안내 말풍선 바로 아래 층), 상태이상 아이콘(초록 물약 플라스크) */
+  .poison-fog { position:absolute; inset:0; pointer-events:none; z-index:8; }
+  .poison-ic svg { display:inline-block; width:1.15em; height:1.15em; vertical-align:-.2em; }
   .dogam-row.urchin { border-color:#cdb7e0; background:#f8f3fb; }
   @keyframes jellyBob { from { transform:translateY(-3px) scaleY(1.04); } to { transform:translateY(3px) scaleY(.94); } }
   .mon-shot.leaf { background:#e0702a !important; border-color:#7a2410 !important; border-radius:60% 10% 60% 10% !important; }
@@ -916,7 +919,10 @@ const STAGES = [
   { name:'꽃집', icon:'💐', label:'9-3', secret:true, ground:'transparent', art:'flower', decor:[], items:[] },
 ];
 const GDJ = 16;                         // 비밀 스테이지 1-3 관덕정 번호
-const GDJ_SIGN = { x: 31.5, y: 41 };    // 우리 동네 위쪽의 "⬆ 관덕정" 표지판 (기둥 아래 끝, 장면 기준 %)
+const GDJ_SIGN = { x: 50, y: 45.5 };     // 우리 동네 위쪽의 "⬆ 관덕정" 표지판: 연동과 아라동 사이 건천의 맨 윗부분 (기둥 아래 끝, 장면 기준 %). 동 이름표를 가리지 않게
+const GDJ_SIGN_SPOTS = [-8, 0, 8].map(d => ({ x: GDJ_SIGN.x + d, y: GDJ_SIGN.y - 3 }));   // 표지판 판 밑(양 끝·가운데): 건물·수집물·코인이 표지판에 가리지 않게 피하는 자리
+const GDJ_SIGN_Y0 = GDJ_SIGN.y + 2.5;   // 표지판 양옆 동(연동·아라동)에서 건물·수집물·등산복을 놓기 시작하는 높이: 표지판 밑으로
+function signDongY0(i, y0) { return i === 1 || i === 2 ? Math.max(y0, GDJ_SIGN_Y0) : y0; }
 const ENTER_L = 9, ENTER_R = 91;        // 옆 지역에서 들어올 때 시작하는 x(%): 서쪽에서 오면 왼쪽, 동쪽에서 오면 오른쪽
 const SEA2 = 5;                        // 비밀 스테이지 2-1 번호
 const BOAT = { x: 20, y: 38 };         // 김녕 바닷가 배(⛵) 위치
@@ -1389,6 +1395,7 @@ function jump() {
   const H = scene.clientHeight, { x, y } = S.char;
   let dx = 0, dy = 0;     // 뛰려는 방향: 누르고 있는 방향키, 없으면 마우스로 찍은 곳
   held.forEach(k => { dx += KEY_DIR[k][0]; dy += KEY_DIR[k][1]; });
+  if (poisoned()) { dx = -dx; dy = -dy; }   // 중독: 방향키가 반대
   if (!held.size && S.target) dy = Math.sign(S.target.y - y);
   // 뛰려는 쪽에 있는 가장 가까운 벽 (방향을 안 정했으면 위아래 중 가까운 쪽)
   const w = walls().map(w => ({ w, up: y >= w.y1, d: y >= w.y1 ? y - w.y1 : w.y0 - y }))
@@ -1800,6 +1807,7 @@ function jellyTick(dt) {
     j.cd = JELLY_EVERY;
     const dmg = Math.max(0, jellyDmg() - monGuard());   // 장갑만큼 덜 아픔
     damage(dmg, `⚡ 해파리 공격 -${dmg}%`);
+    if (S.running && tryPoison()) showBubble(`${POISON_IC} 해파리 독에 중독됐어요!`, POISON_HOW);   // 10% 확률로 중독
   }
 }
 function jellyInReach() { return jellyOn() && !!S.jelly && !!S.jelly.el && pxDist(S.jelly, S.char, scene.clientWidth, scene.clientHeight) <= monReach(); }
@@ -1909,6 +1917,43 @@ function hitUrchin() {   // 공격은 되지만 피해는 늘 0% (해파리와 �
   u.el.classList.remove('hit'); void u.el.offsetWidth; u.el.classList.add('hit');
   blockedBubble(`${URCHIN_IC} 성게는 끄떡없어요!`, '성게에게는 공격이 통하지 않아요. 밟지 않게 피해 다녀요');
 }
+/* ---------------- 중독: 벌떼에 쏘이거나 해파리에 닿으면 10% 확률 ----------------
+   30초 동안 (게임 안의 시간: 다리 다침과 같음) 캐릭터 둘레의 작은 원만 보이고 나머지는 95% 어둠, 조작 방향이 반대
+   (방향키는 반대로, 화면을 누르면 캐릭터를 사이에 두고 마주 보는 곳으로 감) */
+const POISON_CHANCE = 0.1, POISON_TIME = 30;   // 걸릴 확률, 지속 시간(초)
+const POISON_SIGHT = 5;                        // 보이는 원의 지름 = 캐릭터(걷는 아이 그림) 키 × 5
+const POISON_DARK = 0.95;                      // 원 밖 어둠의 진하기
+// 상태이상 아이콘: 초록 물약이 든 둥근 플라스크
+const POISON_IC = '<span class="poison-ic"><svg viewBox="0 0 20 20" aria-hidden="true">'
+  + '<path d="M8.4 2.6V8.16A5.1 5.1 0 1 0 11.6 8.16V2.6Z" fill="#eaf4fb" stroke="#46525e" stroke-width="1.1" stroke-linejoin="round"/>'
+  + '<path d="M5.9 11.4A4.4 4.4 0 1 0 14.1 11.4Z" fill="#2fbf55"/><ellipse cx="10" cy="11.4" rx="4.1" ry=".7" fill="#86ec9f"/>'
+  + '<circle cx="8.5" cy="14.3" r=".85" fill="#c8f7d3"/><circle cx="11.4" cy="13.1" r=".55" fill="#c8f7d3"/><circle cx="10.5" cy="15.9" r=".45" fill="#c8f7d3"/>'
+  + '<path d="M6.5 11.8A3.9 3.9 0 0 1 8 9.6" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".9"/>'
+  + '<rect x="7.5" y="1.5" width="5" height="1.7" rx=".6" fill="#d5dde4" stroke="#46525e" stroke-width=".9"/></svg></span>';
+const POISON_HOW = `${POISON_TIME}초 동안 앞이 잘 안 보이고, 누르는 방향과 반대로 움직여요.`;
+let poisonFog = null;   // 원 밖을 가리는 어둠 (장면을 다시 그려도 poisonDraw가 다시 붙임)
+function poisoned() { return S.poisonT > 0; }
+function tryPoison() {   // 10% 확률로 중독 (이미 중독이면 30초부터 다시). 걸렸으면 true
+  if (Math.random() >= POISON_CHANCE) return false;
+  S.poisonT = POISON_TIME;
+  poisonDraw();
+  return true;
+}
+function poisonTick(dt) {
+  if (!poisoned()) return;
+  S.poisonT = Math.max(0, S.poisonT - dt);
+  if (S.poisonT > 0) return;
+  poisonDraw();
+  showBubble('🌿 독이 다 풀렸어요!', '이제 앞이 잘 보이고, 누르는 방향으로 움직여요.');
+}
+function poisonDraw() {   // 매 프레임: 캐릭터를 따라다니는 원 밖을 어둡게
+  if (!poisoned() || !S.running || !els.ch) { if (poisonFog) poisonFog.remove(); return; }
+  if (!poisonFog) { poisonFog = document.createElement('div'); poisonFog.className = 'poison-fog'; }
+  if (!poisonFog.isConnected) { if (els.bubble && els.bubble.isConnected) els.bubble.before(poisonFog); else scene.appendChild(poisonFog); }   // 안내 말풍선은 어둠 위에
+  const W = scene.clientWidth, H = scene.clientHeight, kidH = 1.5 * parseFloat(getComputedStyle(els.ch).fontSize);   // 걷는 아이 그림의 키 (.walk-kid 1.5em)
+  const r = kidH * POISON_SIGHT / 2, x = S.char.x * W / 100, y = S.char.y * H / 100 - kidH / 2;   // 원의 가운데 = 아이 몸 가운데 (발끝에서 키의 절반 위)
+  poisonFog.style.background = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgba(0,0,0,0) ${(r * .8).toFixed(1)}px, rgba(0,0,0,${POISON_DARK}) ${r.toFixed(1)}px)`;
+}
 const BEE_FLY = 0.5;   // 벌떼가 나무 둘레를 나는 시간(초)
 function beeQuiet() { return rpg() && season().id === 'winter'; }   // 키우기의 겨울: 벌들이 둔해져서 벌집 나무도 보통 나무와 같음
 function beeSwarm(tree, to = 1) {   // to: 벌떼에 쫓겨 가는 곳 (3스테이지 = 김녕 바닷가, 7스테이지 남원읍·감귤 수확 = 성산 일출봉)
@@ -1918,6 +1963,7 @@ function beeSwarm(tree, to = 1) {   // to: 벌떼에 쫓겨 가는 곳 (3스테�
     return;
   }
   if (S.bees) return;   // 이미 날고 있음
+  sfxOuch();   // 벌떼가 나오면 성게를 밟았을 때와 같은 "아!"
   const el = document.createElement('div'); el.className = 'bees';
   el.style.left = tree.x + '%'; el.style.top = tree.y + '%';
   el.innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<i style="--a:${i * 60}deg;--r:${(i % 2 ? 0.75 : 1.05) * treeR()}px">🐝</i>`).join('');
@@ -1977,7 +2023,8 @@ function beeTick(dt) {
   changeStage(to, null);
   damage(30, '🐝 벌떼 -30%');
   if (!S.running) return;
-  showBubble('🐝 벌떼와 친구가 되어 해안가로 놀러갔습니다.!?', '❤️ 체력 -30%');
+  const poison = tryPoison();   // 10% 확률로 중독
+  showBubble('🐝 벌떼와 친구가 되어 해안가로 놀러갔습니다.!?', '❤️ 체력 -30%' + (poison ? `<br>${POISON_IC} 벌에 쏘여 중독됐어요! ${POISON_HOW}` : ''));
 }
 
 /* ---------------- 1스테이지 도로 · 거리(그림일 뿐, 자유롭게 지나감) · 건물(지나갈 수 없음) ---------------- */
@@ -2003,12 +2050,12 @@ const BLD_EMOJI = ['🏢', '🏬', '🏪', '🏫', '🏥', '🏦', '🏨', '⛪'
 // 동마다 건물 2채: 강·다리 길목·도로·수집물·등산복·출발점을 피해서 배치
 function placeBuildings() {
   const W = scene.clientWidth, H = scene.clientHeight, R = bldR(), segs = townRoads();
-  const avoid = [...S.stages[0].items, S.coatItem, ...DONGS.map((_, i) => ({ x: (i + 0.5) * DONG_W, y: 92 })), { x: GDJ_SIGN.x, y: GDJ_SIGN.y - 2 }, { x: ENTER_R, y: 92 },
+  const avoid = [...S.stages[0].items, S.coatItem, ...DONGS.map((_, i) => ({ x: (i + 0.5) * DONG_W, y: 92 })), ...GDJ_SIGN_SPOTS, { x: ENTER_R, y: 92 },
     ...RIVERS.flatMap((r, i) => [{ x: r - RIVER_HW - 0.8, y: BRIDGES[i] }, { x: r + RIVER_HW + 0.8, y: BRIDGES[i] }])];
   const mx = R * 100 / W + 0.5, emojis = shuffle(BLD_EMOJI);
   return placeSpots(DONGS.length * 2, k => {
     const i = Math.floor(k / 2);
-    return { x0: i * DONG_W + (i ? RIVER_HW : 0) + mx, x1: (i + 1) * DONG_W - (i < DONGS.length - 1 ? RIVER_HW : 0) - mx, y0: 42, y1: 86 };
+    return { x0: i * DONG_W + (i ? RIVER_HW : 0) + mx, x1: (i + 1) * DONG_W - (i < DONGS.length - 1 ? RIVER_HW : 0) - mx, y0: signDongY0(i, 42), y1: 86 };
   }, (p, out) => Math.min(
     minOf(avoid.map(q => pxDist(p, q, W, H) - (R + 24))),
     minOf(out.map(q => pxDist(p, q, W, H) - (2 * R + 30))),
@@ -2072,6 +2119,7 @@ DONGS.forEach((d, i) => {
 const HOME_SEO = 'seo', SEO_START = { x: 20, y: 85 };
 function homeName(s = S) { return s.home === HOME_SEO ? '서귀포' : DONGS[s.startDong].name; }   // 출발한 곳 이름
 function startGame(dongIdx) {
+  titleMusicStop();   // 동네까지 정해서 게임이 시작되는 순간 타이틀 음악을 끔
   const seoHome = dongIdx === HOME_SEO && rpg();   // 키우기 고향 서귀포: 우리 동네 대신 서귀포 시내에서 시작
   if (dongIdx === HOME_SEO) dongIdx = 0;          // 우리 동네로 올 때 설 자리는 도두동 (서귀포 고향이면 쓰지 않음)
   const total = S.diff === 'practice' ? 600 : 300;
@@ -2085,6 +2133,7 @@ function startGame(dongIdx) {
     revives: 0,                    // 모래시계로 부활한 횟수
     monKills: {},                  // 키우기 몬스터 도감: 종류마다 처치한 횟수
     legT: 0,                       // 성게를 밟아 다리를 다친 남은 시간(초). 0이면 멀쩡함
+    poisonT: 0,                    // 벌떼·해파리 때문에 중독된 남은 시간(초). 0이면 멀쩡함
     urchinGone: {},                // 키우기: 밟아서 사라진 성게 { 지역: 밟은 날(dayCount) }. 다음 날 낮에 다시 생김
     jelly: null,                   // 키우기·재미·매운맛 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
     jump: null,                    // 진행 중인 점프
@@ -2104,10 +2153,10 @@ function startGame(dongIdx) {
   S.nextRain = pickNextRain(S.rain); S.warned = false;
 
   // 1스테이지: 동마다 후보 4개 중 2개 무작위
-  const taken = [];
+  const taken = [...GDJ_SIGN_SPOTS];   // 관덕정 표지판 밑은 비워 둠
   DONGS.forEach((d, i) => {
     const picks = shuffle(d.items).slice(0, 2);
-    const pts = spread(2, i * DONG_W + 4, (i + 1) * DONG_W - 4, 44, 88, taken, 10);
+    const pts = spread(2, i * DONG_W + 4, (i + 1) * DONG_W - 4, signDongY0(i, 44), 88, taken, 10);
     picks.forEach((it, k) => {
       const o = { emoji: it[0], name: it[1], desc: it[2], x: pts[k].x, y: pts[k].y, found: false };
       S.stages[0].items.push(o); taken.push(o);
@@ -2115,7 +2164,7 @@ function startGame(dongIdx) {
   });
   // 숨겨진 등산복: 4개 동 중 무작위 위치, 아주 작게
   const cz = Math.floor(Math.random() * DONGS.length);
-  const cp = spread(1, cz * DONG_W + 4, (cz + 1) * DONG_W - 4, 38, 95, taken, 7)[0];   // 강 안에는 두지 않음
+  const cp = spread(1, cz * DONG_W + 4, (cz + 1) * DONG_W - 4, signDongY0(cz, 38), 95, taken, 7)[0];   // 강 안에는 두지 않음
   S.coatItem = { kind: 'coat', emoji: '🧥', name: '등산복', x: cp.x, y: cp.y, found: false, hidden: true };
   // 라산이네 오두막 바닥 어딘가의 작은 비옷 (출입문 앞은 피함)
   S.raincoatItem = { kind: 'raincoat', html: RAINCOAT_SVG, name: '비옷', x: rand(30, 90), y: rand(68, 92), found: false, hidden: true };
@@ -5479,6 +5528,9 @@ function wallMsg() {
 }
 
 function setTarget(x, y, item) {
+  if (poisoned()) {   // 중독: 누른 곳의 반대쪽(캐릭터를 사이에 두고 마주 보는 곳)으로 감. 물건·문을 눌러도 그쪽 일은 하지 않음
+    x = clamp(2 * S.char.x - x, 2, 98); y = clamp(2 * S.char.y - y, floorTop(), 97); item = null;
+  }
   if (inSeaArea(y)) x = clamp(x, SEA_L, SEA_R);   // 바다 양 끝의 투명 벽 안쪽까지만
   if (inTopFloor(y)) x = clamp(x, TOP_WALL_X + 1.5, 100 - TOP_WALL_X - 1.5);   // 한라산 3층: 양 끝 돌담 안쪽까지만
   if (flooded() && inRiver(x, y) && S.job !== 'hydro') {
@@ -5687,6 +5739,7 @@ function blockedBubble(title, body) {
 function stepKeys(dt) {
   let dx = 0, dy = 0;
   held.forEach(k => { dx += KEY_DIR[k][0]; dy += KEY_DIR[k][1]; });
+  if (poisoned()) { dx = -dx; dy = -dy; }   // 중독: 방향키가 반대 (← 누르면 오른쪽으로)
   if (!dx && !dy) return;
   const W = scene.clientWidth, H = scene.clientHeight, { x: cx, y: cy } = S.char;
   const len = SPEED * speedMul() * dt, n = Math.hypot(dx, dy), vx = dx / n * len, vy = dy / n * len;
@@ -5887,7 +5940,7 @@ function placeCoins(s) {
   const blocked = p => s === 0 ? RIVERS.some(r => Math.abs(p.x - r) < RIVER_HW + 2) : s === ORUM && rpg() && p.y > ORUM_RIVER.top - 3 && Math.abs(p.x - ORUM_RIVER.rivers[0]) < RIVER_HW + 2 ? true : isCoast(s) ? nearRoad(p, 3) : (isMid(s) && inCabinArea(p)) || (s === NAMWON && inNamCabinArea(p)) || ((isMid(s) || isHalla(s)) && !offWalls(s, p.y));   // 중산간 오두막 그림 위에는 코인 없음
   const things = [...S.stages[s].items, s === DEEP ? { x: 50, y: 50 } : s === SEA2 ? { x: 30, y: 80 } : ARRIVE[s] || { x: 50, y: 88 }];   // 도착 지점도 피함
   if (!STAGES[s].secret) { const ay = (ARRIVE[s] || { y: s === 0 ? 92 : 88 }).y; things.push({ x: ENTER_L, y: ay }, { x: ENTER_R, y: ay }); }   // 옆 지역에서 들어오는 양쪽 시작 자리도 피함
-  if (s === 0) things.push(S.coatItem);
+  if (s === 0) things.push(S.coatItem, ...GDJ_SIGN_SPOTS);   // 등산복, 관덕정 표지판 밑
   if (PORTALS[s]) things.push(PORTALS[s], { x: PORTALS[s].x - PORTAL_STAND, y: PORTALS[s].y });   // 포탈과 건너온 뒤 서는 자리
   if (s === SEONGSAN) things.push({ x: SEONGSAN_SIGN.x, y: SEONGSAN_SIGN.y - 4 });
   if (URCHIN_AT[s]) things.push(URCHIN_AT[s]);   // 모래사장의 성게 자리도 피함 (성게가 없는 난이도에서도 같은 자리를 비워 둠)
@@ -6297,7 +6350,7 @@ function dogamRow(d, en) {
   const base = urch ? URCHIN_DMG : jelly ? JELLY_DMG : k.dmg, guard = monGuard(), dmg = Math.max(0, base - guard);
   const hurt = `❤️ -${base}%` + (guard ? ` <small>(${t('장갑 덕분에', 'with gloves')} -${dmg}%)</small>` : '');
   const how = urch ? t(`밟으면 · ${LEG_CHANCE * 100}% 확률로 다리 다침 (${LEG_TIME}초 동안 이동 속도 절반)`, `when you step on it · ${LEG_CHANCE * 100}% chance of an injured leg (half speed for ${LEG_TIME}s)`)
-    : jelly ? t('닿으면 (멀리서는 공격하지 않음)', 'on touch (no ranged attack)')
+    : jelly ? t(`닿으면 (멀리서는 공격하지 않음) · ${POISON_CHANCE * 100}% 확률로 중독 (${POISON_TIME}초 동안 시야가 좁아지고 조작 방향이 반대)`, `on touch (no ranged attack) · ${POISON_CHANCE * 100}% chance of poison (narrow sight and reversed controls for ${POISON_TIME}s)`)
     : k.touch ? t(`닿으면 아픔 · 계속 닿아 있으면 ${k.every || MON_EVERY}초마다 (멀리서는 던지지 않음)`, `on touch, every ${k.every || MON_EVERY}s while touching (no ranged attack)`)
     : t(`가까이 있으면 ${k.every || MON_EVERY}초마다 던짐`, `throws every ${k.every || MON_EVERY}s when you're close`);
   const move = urch ? t('움직이지 않음 (늘 같은 자리)', "doesn't move (always the same spot)")
@@ -6817,6 +6870,7 @@ function updateHud() {
   if (nearBench()) ic += `<span title="의자: ${BENCH_EVERY}초마다 +${benchHeal()}%">🪑</span>`;
   if (S.warmT > 0) ic += `<span title="몸국: 추위 피해 없음" style="font-size:15px;font-weight:800">${MOMGUK_ICON}${fmt(S.warmT)}</span>`;
   if (S.legT > 0) ic += `<span title="다리 다침: 이동 속도 절반" style="font-size:15px;font-weight:800">🩹${fmt(S.legT)}</span>`;
+  if (poisoned()) ic += `<span title="중독: 시야가 좁아지고 방향이 반대" style="font-size:15px;font-weight:800">${POISON_IC}${fmt(S.poisonT)}</span>`;
   if (S.yumT > 0) ic += `<span title="맛있음: ${YUM_EVERY}초마다 +${YUM_HEAL}%" style="font-size:15px;font-weight:800">😋${fmt(S.yumT)}</span>`;
   if (S.raincoat) ic += '<span title="비옷: 비바람을 막아 줘요">☔</span>';
   setHTML($('#statusIcons'), ic);
@@ -6978,6 +7032,7 @@ function memoryLoad() {
   const m = memoryRead();
   if (!m) return;
   closeModal('memoryModal');
+  titleMusicStop();   // 여행 기억에서 이어 할 때도 게임 시작
   Object.keys(S).forEach(k => delete S[k]);   // 지난 판의 값이 섞이지 않게 비운 뒤 채움
   Object.assign(S, m.state, MEMORY_RESET, { running: true, paused: false });
   // 새 지역(오두막 침실·2층·뒷마당)이 생기기 전에 저장한 기억도 이어서 할 수 있게 빈 자리를 채움
@@ -7051,7 +7106,7 @@ function canRevive(type, reason) { return rpg() && (S.food.glass || 0) > 0 && (t
 function revive() {
   S.food.glass--; S.revives = (S.revives || 0) + 1;
   ['mapModal', 'shopModal', 'bagModal', 'dogamModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
-  S.paused = false; S.danger = null; S.jump = null; S.hp = 50; S.legT = 0;   // 레벨·장비·음식·코인은 모두 그대로 (다친 다리는 나음)
+  S.paused = false; S.danger = null; S.jump = null; S.hp = 50; S.legT = 0; S.poisonT = 0;   // 레벨·장비·음식·코인은 모두 그대로 (다친 다리·중독은 나음)
   S.exp = Math.max(0, S.exp - REVIVE_EXP);
   if (S.home === HOME_SEO) { changeStage(SEOGWIPO, null); S.char = { ...SEO_START }; positionChar(); }   // 고향 서귀포: 서귀포 시내로
   else changeStage(0, S.startDong);   // 처음에 고른 동네로
@@ -7302,6 +7357,7 @@ function loop(t) {
     if (S.running) jellyTick(dt);
     if (S.running) urchinTick();
     if (S.running) legTick(dt);
+    if (S.running) poisonTick(dt);
     if (S.running) beeTick(dt);
     if (S.running) benchTick(dt);
     if (S.running && S.stay >= 30) { S.stay -= 30; weatherTick(); }
@@ -7311,6 +7367,7 @@ function loop(t) {
     if (S.running) { updateHud(); if (S.inQuiz) updateQuizTime(); }
     if (S.running && keyClockOpen()) liveClock();   // T키로 연 시계: 시간이 흐르는 대로 시침과 제목을 고침
   }
+  poisonDraw();   // 중독: 캐릭터를 따라다니는 좁은 시야 (끝나거나 풀리면 어둠을 걷음)
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -7807,6 +7864,12 @@ const I18N_EN = [
   ['성게는 끄떡없어요!', 'The sea urchin is unharmed!'],
   ['성게에게는 공격이 통하지 않아요. 밟지 않게 피해 다녀요', "Attacks don't work on the sea urchin. Walk around it so you don't step on it"],
   ['다리 다침: 이동 속도 절반', 'Injured leg: half speed'],
+  ['해파리 독에 중독됐어요!', 'The jellyfish venom poisoned you!'],
+  ['벌에 쏘여 중독됐어요!', 'The bee stings poisoned you!'],
+  ['{0}초 동안 앞이 잘 안 보이고, 누르는 방향과 반대로 움직여요.', 'For {0}s you can barely see, and you move the opposite way.'],
+  ['🌿 독이 다 풀렸어요!', '🌿 The poison has worn off!'],
+  ['이제 앞이 잘 보이고, 누르는 방향으로 움직여요.', 'You can see clearly again and move the way you press.'],
+  ['중독: 시야가 좁아지고 방향이 반대', 'Poisoned: narrow sight, reversed controls'],
   ['{0}개 구매 · {1}코인', 'Buy {0} · {1} coins'],
   ['{0}개는 못 담아요', 'No room for {0}'],
   ['{0} {1}{2} 샀다!', '{0} {1}{2} bought!'],
@@ -8313,6 +8376,12 @@ function startTitleMusic(byBtn) {
   });
 }
 function musicMsg(t) { const m = $('#musicMsg'); m.textContent = t; m.hidden = !t; }
+// 게임을 시작하는 순간(동네까지 정했을 때, 여행 기억에서 이어 할 때) 타이틀 음악을 끔. 타이틀로 돌아오면 '음악 켜기'로 이어서 틀 수 있음
+function titleMusicStop() {
+  stopWaitingMusic();   // 아직 첫 누름을 기다리던 중이었어도, 게임 화면을 눌렀을 때 저절로 나오지 않게
+  if (titleMusicEnded) return;   // 곡이 이미 끝났으면 그대로 ('음악 듣기')
+  TITLE_MUSIC.pause(); titleMusicOff = true; musicLabel();
+}
 function playTitleMusic(e) {
   if (titleMusicStarted || titleMusicOff || titleMusicEnded) return;
   if (e && e.target && e.target.closest && e.target.closest('#musicBtn')) return;   // 음악 버튼은 버튼이 직접 처리함
