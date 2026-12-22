@@ -206,7 +206,18 @@
   @keyframes kidKick { from { transform:rotate(-7deg); } to { transform:rotate(7deg); } }
   @keyframes kidSpin { to { transform:rotate(360deg); } }
   @keyframes kidBub { from { transform:translateY(0); opacity:1; } to { transform:translateY(-10px); opacity:0; } }
-  @media (prefers-reduced-motion: reduce) { .kid * { animation:none !important; } }
+  /* 성게에 찔려 다리를 다침(.limp): 앞다리에 붕대, 걸을 때 다친 다리는 조금만 움직이고 몸이 그쪽으로 기우뚱 내려앉음 (걸음도 느려짐) */
+  .kid-band { display:none; }
+  .char.limp .kid-band { display:inline; }
+  .char { --lean:1; } .char.left { --lean:-1; }
+  .char.limp .walk-kid { transform-origin:50% 100%; }
+  .char.limp.walk .walk-kid { animation:kidLimp 1s ease-in-out infinite; }
+  .char.limp.walk .walk-kid .leg.f { animation:kidLimpLeg 1s ease-in-out infinite; }
+  .char.limp.walk .walk-kid .leg.b, .char.limp.walk .walk-kid .arm.f { animation:kidSwing .5s ease-in-out infinite alternate-reverse; }
+  .char.limp.walk .walk-kid .arm.b { animation:kidSwing .5s ease-in-out infinite alternate; }
+  @keyframes kidLimp { 0%, 100% { translate:0 0; rotate:0deg; } 25% { translate:0 .07em; rotate:calc(-6deg * var(--lean)); } 45% { translate:0 .02em; rotate:calc(-2deg * var(--lean)); } 70% { translate:0 -.03em; rotate:calc(2deg * var(--lean)); } }
+  @keyframes kidLimpLeg { 0%, 100% { transform:rotate(-5deg); } 50% { transform:rotate(5deg); } }
+  @media (prefers-reduced-motion: reduce) { .kid, .kid * { animation:none !important; } }
   .tangerine { position:absolute; z-index:1; width:clamp(42px,7vw,68px); transform:translate(-50%,-96%); pointer-events:none; }   /* 서귀포 감귤나무: 배경 그림 */
   .item.oak svg { display:block; width:1.2em; height:auto; }   /* 중산간 나무 */
   .mill { animation:mill 14s linear infinite; }   /* 목장 풍차 */
@@ -236,6 +247,15 @@
   .monster.jelly .mon-body { filter:drop-shadow(0 0 5px #ff6bd6) drop-shadow(0 0 2px #fff); animation:jellyBob 1.6s ease-in-out infinite alternate; }
   .monster.jelly .mon-hp i { background:#a56cff; }
   .monster.jelly.hit .mon-body { animation:monHit .25s; }
+  /* 모래사장의 성게: 늘 같은 자리. 몸 아래(모래에 묻힌 곳)가 성게 자리에 오게 위로 올림. 가시가 천천히 들썩임 */
+  .monster.urchin { width:clamp(30px,4.4vw,42px); transform:translate(-50%,-82%); }
+  .monster.urchin .mon-hp { position:absolute; left:18%; right:18%; top:-4px; height:5px; margin:0; z-index:1; }   /* 체력 막대는 가시 끝에 겹쳐 띄움 (좁은 모래밭에 들어가게) */
+  .monster.urchin .mon-body { animation:urchinBreath 2.4s ease-in-out infinite alternate; transform-origin:50% 82%; filter:drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  .monster.urchin .mon-hp i { background:#a56cff; }
+  .monster.urchin.hit .mon-body { animation:monHit .25s; }
+  @keyframes urchinBreath { from { transform:scale(1); } to { transform:scale(1.05,.97); } }
+  .urchin-ic svg { display:inline-block; width:1.5em; height:auto; vertical-align:-.3em; }
+  .dogam-row.urchin { border-color:#cdb7e0; background:#f8f3fb; }
   @keyframes jellyBob { from { transform:translateY(-3px) scaleY(1.04); } to { transform:translateY(3px) scaleY(.94); } }
   .mon-shot.leaf { background:#e0702a !important; border-color:#7a2410 !important; border-radius:60% 10% 60% 10% !important; }
   .mon-shot.can { background:#d5d9de !important; border-color:#6b7078 !important; }
@@ -1710,7 +1730,7 @@ function monsterInReach() {
 // X(ㅌ) 키나 공격 버튼: 가까운 몬스터를 한 번 공격
 function attackMonster() {
   const m = canPlay() && monsterInReach();
-  if (!m) { hitJelly(); return; }   // 몬스터가 없으면 해파리(맞아도 0%)
+  if (!m) { if (urchinInReach()) hitUrchin(); else hitJelly(); return; }   // 몬스터가 없으면 성게·해파리 (맞아도 0%)
   const d = Math.floor(Math.floor(rand(MON_HIT[0], MON_HIT[1] + 1)) * monPower());   // 탐나는 집게: 1.5배 (소수점 버림)
   m.hp = Math.max(0, m.hp - d);
   m.el.querySelector('.mon-hp i').style.width = monHpBar(m) + '%';
@@ -1791,6 +1811,102 @@ function hitJelly() {   // 공격은 되지만 피해는 늘 0%
   scene.appendChild(f); setTimeout(() => f.remove(), 800);
   j.el.classList.remove('hit'); void j.el.offsetWidth; j.el.classList.add('hit');
   blockedBubble('⚡ 해파리는 끄떡없어요!', '해파리에게는 공격이 통하지 않아요. 닿지 않게 피해 다녀요');
+}
+
+/* ---------------- 김녕 바닷가·성산 일출봉 모래사장의 성게: 지뢰처럼 늘 같은 자리에 있고 움직이지 않음 ----------------
+   매운맛은 김녕에만, 키우기는 김녕·성산 일출봉에 1마리씩 (연습·재미의 김녕에는 없음, 성산 일출봉은 키우기에만 있는 지역)
+   처치할 수 없음(공격해도 0%). 밟으면 체력 -10%, 50% 확률로 '다리 다침'(30초 동안 이동 속도 절반, 절뚝거리며 걸음)
+   키우기: 한 번 밟으면 사라졌다가, 다음 날(아침이 지나 날짜가 바뀐 뒤) 낮이 되면 같은 자리에 다시 생김 */
+const URCHIN_AT = { 1: { x: 51.5, y: 73.5 }, [SEONGSAN]: { x: 60, y: 92 } };   // 김녕: 두 해안도로 사이 모래밭 (횡단보도 사이), 성산: 아래쪽 해안도로 밑 모래밭 (포탈 가는 길목)
+const URCHIN_DMG = 10;           // 밟았을 때 줄어드는 체력(%)
+const URCHIN_STEP = 18;          // 밟았다고 보는 거리(px): 발끝(캐릭터 자리)과 성게 사이
+const LEG_CHANCE = 0.5, LEG_TIME = 30, LEG_MUL = 0.5;   // 다리 다침: 걸릴 확률, 지속 시간(초, 게임 안의 시간), 이동 속도 배율
+const URCHIN_SVG = (() => {   // 모래에 반쯤 묻힌 보라·검은 성게. 가시는 뒤(길게)·앞(짧고 진하게) 두 겹
+  const spine = (a, r1, r2) => `M${(24 + Math.cos(a) * r1).toFixed(1)} ${(30 + Math.sin(a) * r1 * .82).toFixed(1)}L${(24 + Math.cos(a) * r2).toFixed(1)} ${(30 + Math.sin(a) * r2 * .82).toFixed(1)}`;
+  const n = 24, back = [], front = [];
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI * (.97 + 1.06 * i / n);
+    back.push(spine(a + .07, 9, i % 2 ? 17 : 21));
+    front.push(spine(a, 9, i % 2 ? 14 : 18.5));
+  }
+  const dots = [[14.6, 30.6], [16.4, 25.6], [20.6, 22], [27.4, 22], [31.6, 25.6], [33.4, 30.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95"/>`).join('');
+  return `<svg viewBox="0 11 48 28" aria-hidden="true"><ellipse cx="24" cy="34.6" rx="18" ry="3.6" fill="#a8823f" opacity=".45"/>
+  <path d="${back.join('')}" fill="none" stroke="#5a3878" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="${front.join('')}" fill="none" stroke="#24112e" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M11.5 33.4 Q11 19.6 24 19 Q37 19.6 36.5 33.4 Q24 35.6 11.5 33.4 Z" fill="#3b1f4f"/>
+  <path d="M14 31 Q14.4 22 24 21.2 Q19 23.6 17.6 31.6 Z" fill="#6a4489" opacity=".55"/><g fill="#8a63ae" opacity=".85">${dots}</g>
+  <ellipse cx="19.6" cy="23.4" rx="3.6" ry="1.7" fill="#fff" opacity=".3" transform="rotate(-18 19.6 23.4)"/>
+  <ellipse cx="20.4" cy="27.6" rx="2.1" ry="2.4" fill="#fff"/><ellipse cx="27.6" cy="27.6" rx="2.1" ry="2.4" fill="#fff"/>
+  <circle cx="20.9" cy="28.1" r="1.15" fill="#1a0d22"/><circle cx="27.1" cy="28.1" r="1.15" fill="#1a0d22"/>
+  <path d="M17.8 24.5 L22.5 25.9 M30.2 24.5 L25.5 25.9" stroke="#1a0d22" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M21.6 32 Q24 30.5 26.4 32" fill="none" stroke="#1a0d22" stroke-width="1.05" stroke-linecap="round"/></svg>`;
+})();
+const URCHIN_IC = `<span class="urchin-ic">${URCHIN_SVG}</span>`;   // 안내 글 속의 작은 성게 그림 (성게 이모지가 없어서)
+let urchin = null;   // 지금 지역에 그려진 성게 { x, y, el, armed }. 저장하지 않고, 지역을 그릴 때마다 새로 만듦
+function urchinMode() { return S.diff === 'hot' || rpg(); }   // 성게가 있는 난이도: 매운맛·키우기
+function urchinHere(s = S.stage) { return urchinMode() && !!URCHIN_AT[s] && !(rpg() && S.urchinGone && S.urchinGone[s] != null); }
+function renderUrchin() {
+  if (urchin && urchin.el) urchin.el.remove();
+  urchin = null;
+  if (!urchinHere()) return;
+  const p = URCHIN_AT[S.stage], el = document.createElement('div');
+  el.className = 'monster urchin';
+  el.innerHTML = `<div class="mon-hp"><i style="width:100%"></i></div><div class="mon-body">${URCHIN_SVG}</div>`;
+  el.style.left = p.x + '%'; el.style.top = p.y + '%';
+  scene.appendChild(el);
+  // 성게가 생길 때 이미 그 자리에 서 있었으면, 한 번 벗어났다가 다시 밟아야 아픔
+  urchin = { ...p, el, armed: pxDist(p, S.char, scene.clientWidth, scene.clientHeight) > URCHIN_STEP };
+}
+function urchinRegrow() {   // 키우기: 밟아서 사라진 성게는 다음 날 낮에 다시 생김 (그 지역에 있으면 바로 보임)
+  const g = S.urchinGone;
+  if (!rpg() || !g) return;
+  for (const k of Object.keys(g)) {
+    if (dayCount() > g[k] && dayTime() < season().to[0]) {
+      delete g[k];
+      if (+k === S.stage) { renderUrchin(); updateHud(); }
+    }
+  }
+}
+function urchinTick() {
+  urchinRegrow();
+  const u = urchin;
+  if (!u || !u.el || !u.el.isConnected || !canPlay()) return;
+  const on = pxDist(u, S.char, scene.clientWidth, scene.clientHeight) <= URCHIN_STEP;
+  if (!on) { u.armed = true; return; }   // 비켜 서 있으면 다음에 밟을 때 다시 아픔
+  if (!u.armed) return;                  // 밟은 채로 서 있으면 한 번만 아픔
+  u.armed = false;
+  stepUrchin();
+}
+function stepUrchin() {
+  const st = S.stage, dmg = Math.max(0, URCHIN_DMG - monGuard()), leg = Math.random() < LEG_CHANCE;   // 장갑만큼 덜 아픔 (다른 몬스터와 같음)
+  if (rpg()) {   // 키우기: 밟은 성게는 사라짐. 다시 생기는 날은 날짜(dayCount)로 기억
+    S.urchinGone = S.urchinGone || {};
+    S.urchinGone[st] = dayCount();
+    urchin.el.remove(); urchin = null;
+  }
+  if (leg) { S.legT = LEG_TIME; els.ch.classList.add('limp'); }
+  damage(dmg, `🦶 성게 가시 -${dmg}%`);
+  if (!S.running || S.stage !== st) return;   // 체력이 다해 끝났거나 모래시계로 집에 돌아갔으면 안내하지 않음
+  const again = rpg() ? '<br>성게는 사라졌다가 다음 날 낮에 같은 자리에 다시 나와요.' : '';
+  if (leg) showBubble('🩹 성게를 밟아 다리를 다쳤어요!', `${LEG_TIME}초 동안 절뚝거리며 이동 속도가 절반으로 느려져요.` + again);
+  else showBubble('🦶 성게를 밟았어요!', '가시에 찔렸지만 다리는 다치지 않았어요.' + again);
+}
+function legTick(dt) {   // 다리 다침: 게임 안의 시간으로 30초 (키우기 2배속이면 2배 빨리 나음)
+  if (!(S.legT > 0)) return;
+  S.legT = Math.max(0, S.legT - dt);
+  if (S.legT > 0) return;
+  els.ch.classList.remove('limp');
+  showBubble('🦵 다리가 다 나았어요!', '이제 원래 속도로 걸을 수 있어요.');
+}
+function urchinInReach() { return !!urchin && !!urchin.el && urchin.el.isConnected && pxDist(urchin, S.char, scene.clientWidth, scene.clientHeight) <= monReach(); }
+function hitUrchin() {   // 공격은 되지만 피해는 늘 0% (해파리와 같음)
+  if (!canPlay() || !urchinInReach()) return;
+  const u = urchin, f = document.createElement('div');
+  f.className = 'mon-float'; f.textContent = '-0%';
+  f.style.left = u.x + '%'; f.style.top = u.y + '%';
+  scene.appendChild(f); setTimeout(() => f.remove(), 800);
+  u.el.classList.remove('hit'); void u.el.offsetWidth; u.el.classList.add('hit');
+  blockedBubble(`${URCHIN_IC} 성게는 끄떡없어요!`, '성게에게는 공격이 통하지 않아요. 밟지 않게 피해 다녀요');
 }
 const BEE_FLY = 0.5;   // 벌떼가 나무 둘레를 나는 시간(초)
 function beeQuiet() { return rpg() && season().id === 'winter'; }   // 키우기의 겨울: 벌들이 둔해져서 벌집 나무도 보통 나무와 같음
@@ -1967,6 +2083,8 @@ function startGame(dongIdx) {
     coinCheats: 0,                 // P키: 누른 횟수 (한 번에 코인 +100, 점수 -1,000)
     revives: 0,                    // 모래시계로 부활한 횟수
     monKills: {},                  // 키우기 몬스터 도감: 종류마다 처치한 횟수
+    legT: 0,                       // 성게를 밟아 다리를 다친 남은 시간(초). 0이면 멀쩡함
+    urchinGone: {},                // 키우기: 밟아서 사라진 성게 { 지역: 밟은 날(dayCount) }. 다음 날 낮에 다시 생김
     jelly: null,                   // 키우기·재미·매운맛 심해 협곡의 해파리 (처음 들어갈 때 생기고, 판이 끝날 때까지 남음)
     jump: null,                    // 진행 중인 점프
     erupt: false,                  // E키: 한라산 분출 모습 (그림만 바뀌고 점수·규칙에는 영향 없음)
@@ -2007,7 +2125,7 @@ function startGame(dongIdx) {
   for (const s of [1, 2, 3]) {   // 키우기의 붉은오름에는 수집물이 없음
     // 김녕 바닷가 수집물은 해안도로 위(와 바로 옆)에는 두지 않음
     // 중산간 돌담·한라산 절벽에도 두지 않음
-    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && inCabinArea(p)) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
+    const pts = spread(5, 7, 93, 40, 90, [{ x: 50, y: 88 }, { x: ENTER_L, y: 88 }, { x: ENTER_R, y: 88 }, ...(URCHIN_AT[s] ? [URCHIN_AT[s]] : [])], 13, s === 1 ? p => !nearRoad(p, 3) : p => offWalls(s, p.y) && !(s === 2 && inCabinArea(p)) && !(s === 2 && rpg() && (Math.abs(p.x - MID_SHOP.x) < 12 && p.y < 58 || nearSign(2, p, 20))));
     STAGES[s].items.forEach((it, k) => S.stages[s].items.push({ emoji: it[0], name: it[1], desc: it[2], x: pts[k].x, y: pts[k].y, found: false }));
   }
 
@@ -5089,6 +5207,7 @@ function renderStage() {
 
   if (isMonStage(s)) renderMonsters();
   renderJelly();   // 키우기·재미·매운맛 심해 협곡: 해파리
+  renderUrchin();  // 매운맛 김녕, 키우기 김녕·성산 일출봉 모래사장: 성게
 
   const target = document.createElement('div'); target.className = 'target-dot'; scene.appendChild(target);
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
@@ -5135,7 +5254,7 @@ const KID_SVG = `<svg class="kid walk-kid" viewBox="0 0 40 62" aria-hidden="true
   <g class="leg b"><path d="M14 39.6 L19.8 39.6 L19.4 46.6 L14.2 46.6 Z" fill="#21416d"/><path d="M15 46.4 L18.6 46.4 L18.3 55.4 L15.4 55.4 Z" fill="#cf8f6b"/><rect x="15.2" y="54.8" width="3.2" height="2" rx=".6" fill="#d9dde2"/>
     <path d="M14.6 56.6 Q14.4 59.6 16 59.8 L21.4 59.8 Q22.4 59.4 21.2 58 Q19.6 57.4 18.6 56.4 Z" fill="#c3c9d1"/><path d="M14.7 59.3 L21.8 59.3" stroke="#7d848e" stroke-width=".8"/></g>
   <g class="leg f"><path d="M20.2 39.6 L26.2 39.6 L26 46.8 L20.6 46.8 Z" fill="url(#kidPants)"/><path d="M20.7 46.2 L26 46.2" stroke="#1d3a63" stroke-width=".7"/>
-    <path d="M21.4 46.6 L25 46.6 L24.7 55.6 L21.7 55.6 Z" fill="url(#kidLimb)"/><path d="M22 50.4 Q23.2 51 24.4 50.4" stroke="#c4845f" stroke-width=".5" fill="none" opacity=".7"/><rect x="21.5" y="55" width="3.3" height="2" rx=".6" fill="#f1f3f5"/>
+    <path d="M21.4 46.6 L25 46.6 L24.7 55.6 L21.7 55.6 Z" fill="url(#kidLimb)"/><path d="M22 50.4 Q23.2 51 24.4 50.4" stroke="#c4845f" stroke-width=".5" fill="none" opacity=".7"/><g class="kid-band"><path d="M21.2 48.3 L25.15 48.1 L25 52.3 L21.45 52.4 Z" fill="#fbf6ea" stroke="#cbbd9f" stroke-width=".35"/><path d="M21.3 49.6 L25.1 49.5 M21.4 51.1 L25 51" stroke="#e2d6bd" stroke-width=".3"/><path d="M23.2 49.4 L23.2 51.3 M22.25 50.35 L24.15 50.35" stroke="#e0574b" stroke-width=".55"/></g><rect x="21.5" y="55" width="3.3" height="2" rx=".6" fill="#f1f3f5"/>
     <path d="M21 56.8 Q20.8 59.8 22.4 60 L28.2 60 Q29.4 59.6 28.2 58.1 Q26.4 57.5 25.2 56.6 Z" fill="url(#kidShoe)"/><path d="M22.6 58.4 Q24.6 57.6 26.4 58.4" stroke="#f58a1f" stroke-width=".8" fill="none"/><path d="M21.1 59.5 L28.7 59.5" stroke="#8d949e" stroke-width=".9"/></g>
   <path d="M13.4 26.4 Q20 24.6 26.6 26.4 L27 31 L26.6 40.6 Q20 41.9 13.4 40.6 L13 31 Z" fill="url(#kidShirt)"/>
   <path d="M24.6 27 Q26.8 33 25.8 40.4 L26.6 40.4 L27 31 Z" fill="#b5560b" opacity=".45"/><path d="M13.6 39.2 Q20 40.5 26.4 39.2" stroke="#c5600d" stroke-width=".8" fill="none"/>
@@ -5214,6 +5333,7 @@ function kidMotion() {   // 조금씩 움직이면 걷는 중(.walk), 왼쪽으�
     if (Math.abs(dx) > .005) kidLeft = dx < 0;
   }
   ch.classList.toggle('left', kidLeft);
+  ch.classList.toggle('limp', S.legT > 0);   // 성게에 찔려 다리를 다쳤으면 절뚝거리며 걸음
   ch._px = S.char.x; ch._py = S.char.y;
 }
 
@@ -5390,6 +5510,7 @@ function speedMul() {
   if (S.bought.boots && (isMid(S.stage) || isHalla(S.stage) || inCabinRooms() || S.stage === YARD)) m *= BOOTS_MUL;   // 등산화: 등산가와 겹침
   if (S.bought.bike && S.stage === 0) m *= BIKE_MUL;   // 자전거: 우리 동네에서만
   if (S.bought.shoes) m *= SHOES_MUL;   // 신발: 모든 지역에서, 다른 효과와 겹침
+  if (S.legT > 0) m *= LEG_MUL;   // 성게에 찔려 다리 다침: 30초 동안 절반 (다른 효과와 겹침)
   return m;
 }
 
@@ -5768,6 +5889,7 @@ function placeCoins(s) {
   if (s === 0) things.push(S.coatItem);
   if (PORTALS[s]) things.push(PORTALS[s], { x: PORTALS[s].x - PORTAL_STAND, y: PORTALS[s].y });   // 포탈과 건너온 뒤 서는 자리
   if (s === SEONGSAN) things.push({ x: SEONGSAN_SIGN.x, y: SEONGSAN_SIGN.y - 4 });
+  if (URCHIN_AT[s]) things.push(URCHIN_AT[s]);   // 모래사장의 성게 자리도 피함 (성게가 없는 난이도에서도 같은 자리를 비워 둠)
   if (isMid(s)) things.push(CABIN_DOOR, ...(rpg() ? [MID_SHOP, MID_DOOR] : []));
   if (s === SHOP && rpg() && isMid(S.shopFrom)) things.push(WARE_LADDER, WARE_DOOR);   // 중산간 상점 안의 물류창고 사다리
   if (s === CABIN) things.push(S.raincoatItem);
@@ -6166,28 +6288,32 @@ const DOGAM = [
     note: ['스스로 움직이지 않고, 들어올 때마다 무작위 자리에 쌓여요.', "It never moves, and piles up in a random spot each time you enter."] },
   { kind: 'jelly', name: ['해파리', 'Jellyfish'], where: ['심해 협곡 · 1마리', 'Deep-Sea Canyon · 1'],
     note: ['협곡 안에서만 느리게 쫓아와요. 비밀 바다로 나갔다 와도 그 자리에 있어요.', 'It slowly chases you, but only inside the canyon. It stays put even if you leave and come back.'] },
+  { kind: 'urchin', name: ['성게', 'Sea Urchin'], where: ['김녕 바닷가 1 · 성산 일출봉 1 (모래사장)', 'Gimnyeong Beach 1 · Seongsan Ilchulbong 1 (on the sand)'],
+    note: ['모래사장의 늘 같은 자리에 숨어 있는 가시투성이 성게예요. 한 번 밟으면 사라졌다가 다음 날 낮에 같은 자리에 다시 나와요.', 'A spiny sea urchin that always hides in the same spot on the sand. Once you step on it, it disappears and comes back to the same spot during the next day.'] },
 ];
 function dogamRow(d, en) {
-  const t = (ko, e) => en ? e : ko, jelly = d.kind === 'jelly', k = jelly ? null : MON_KINDS[d.kind];
-  const base = jelly ? JELLY_DMG : k.dmg, guard = monGuard(), dmg = Math.max(0, base - guard);
+  const t = (ko, e) => en ? e : ko, jelly = d.kind === 'jelly', urch = d.kind === 'urchin', fixed = jelly || urch, k = fixed ? null : MON_KINDS[d.kind];   // 해파리·성게: 처치할 수 없는 몬스터
+  const base = urch ? URCHIN_DMG : jelly ? JELLY_DMG : k.dmg, guard = monGuard(), dmg = Math.max(0, base - guard);
   const hurt = `❤️ -${base}%` + (guard ? ` <small>(${t('장갑 덕분에', 'with gloves')} -${dmg}%)</small>` : '');
-  const how = jelly ? t('닿으면 (멀리서는 공격하지 않음)', 'on touch (no ranged attack)')
+  const how = urch ? t(`밟으면 · ${LEG_CHANCE * 100}% 확률로 다리 다침 (${LEG_TIME}초 동안 이동 속도 절반)`, `when you step on it · ${LEG_CHANCE * 100}% chance of an injured leg (half speed for ${LEG_TIME}s)`)
+    : jelly ? t('닿으면 (멀리서는 공격하지 않음)', 'on touch (no ranged attack)')
     : k.touch ? t(`닿으면 아픔 · 계속 닿아 있으면 ${k.every || MON_EVERY}초마다 (멀리서는 던지지 않음)`, `on touch, every ${k.every || MON_EVERY}s while touching (no ranged attack)`)
     : t(`가까이 있으면 ${k.every || MON_EVERY}초마다 던짐`, `throws every ${k.every || MON_EVERY}s when you're close`);
-  const move = jelly ? t('아이 기본 속도의 50%로 쫓아옴', 'chases at 50% of your base speed')
+  const move = urch ? t('움직이지 않음 (늘 같은 자리)', "doesn't move (always the same spot)")
+    : jelly ? t('아이 기본 속도의 50%로 쫓아옴', 'chases at 50% of your base speed')
     : k.still ? t('움직이지 않음', "doesn't move") : t('느리게 돌아다님', 'wanders slowly');
-  const hp = jelly ? t('처치할 수 없어요 (공격해도 0%)', "can't be defeated (attacks do 0%)") : `${k.hp || 100}%`;
-  const coin = jelly ? '—' : k.coin && k.chance ? t(`${k.chance * 100}% 확률로 ${k.coin}코인`, `${k.chance * 100}% chance of ${k.coin} coin${k.coin > 1 ? 's' : ''}`) : t('코인 없음', 'no coins');
-  const exp = jelly ? '—' : Array.isArray(k.exp) ? t(`${k.exp[0]}~${k.exp[1]} (무작위)`, `${k.exp[0]}–${k.exp[1]} (random)`) : k.exp;
-  const kills = jelly ? t('처치 불가', 'Undefeatable') : t(`처치 ${S.monKills[d.kind] || 0}번`, `Defeated ${S.monKills[d.kind] || 0}`);
+  const hp = fixed ? t('처치할 수 없어요 (공격해도 0%)', "can't be defeated (attacks do 0%)") : `${k.hp || 100}%`;
+  const coin = fixed ? '—' : k.coin && k.chance ? t(`${k.chance * 100}% 확률로 ${k.coin}코인`, `${k.chance * 100}% chance of ${k.coin} coin${k.coin > 1 ? 's' : ''}`) : t('코인 없음', 'no coins');
+  const exp = fixed ? '—' : Array.isArray(k.exp) ? t(`${k.exp[0]}~${k.exp[1]} (무작위)`, `${k.exp[0]}–${k.exp[1]} (random)`) : k.exp;
+  const kills = fixed ? t('처치 불가', 'Undefeatable') : t(`처치 ${S.monKills[d.kind] || 0}번`, `Defeated ${S.monKills[d.kind] || 0}`);
   const line = (label, v) => `<div><b>${label}</b> ${v}</div>`;
-  return `<div class="dogam-row${jelly ? ' jelly' : ''}"><div class="dogam-pic">${jelly ? JELLY_SVG : k.svg}</div><div class="dogam-info">`
+  return `<div class="dogam-row${jelly ? ' jelly' : urch ? ' urchin' : ''}"><div class="dogam-pic">${urch ? URCHIN_SVG : jelly ? JELLY_SVG : k.svg}</div><div class="dogam-info">`
     + `<div class="dogam-name">${t(d.name[0], d.name[1])}<span class="dogam-kills">${kills}</span></div>`
     + line(t('📍 나오는 곳', '📍 Found in'), t(d.where[0], d.where[1]))
     + line(t('💥 공격력', '💥 Attack'), `${hurt} · ${how}`)
     + line(t('🛡️ 체력', '🛡️ HP'), hp)
     + line(t('🚶 움직임', '🚶 Movement'), move)
-    + line(t('🎁 처치 보상', '🎁 Reward'), jelly ? t('없음', 'none') : `${coin} · ${t('경험치', 'EXP')} ${exp}`)
+    + line(t('🎁 처치 보상', '🎁 Reward'), fixed ? t('없음', 'none') : `${coin} · ${t('경험치', 'EXP')} ${exp}`)
     + `<div class="dogam-note">${t(d.note[0], d.note[1])}</div></div></div>`;
 }
 function renderDogam() {
@@ -6556,6 +6682,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
   if (isCoast(S.stage) && S.bought.bike) parts.push('🚲 자전거로 도로를 달릴 수 있어요. 횡단보도는 빨간불일 때만! (초록불에 들어가면 신호 위반으로 패배) 바다에는 못 들어가요');
   else if (isCoast(S.stage)) parts.push('🚦 해안도로는 초록불일 때 횡단보도로만 건너요! (무단횡단 시 패배)');
   if (isCoast(S.stage) && S.diff !== 'practice' && !seaFree() && !S.bought.bike) parts.push('🏊 파란 바다에서는 헤엄쳐야 해서 속도가 1/4로 느려져요');
+  if (urchinHere()) parts.push(`${URCHIN_IC} 성게가 모래사장에 숨어 있어요! 밟으면 체력 -${URCHIN_DMG}%, 다리를 다치면 ${LEG_TIME}초 동안 느려지니 피해서 지나가요`);
   if (S.stage === NAMWON) parts.push('🍊 주황색 열매 나무를 누르거나 가까이에서 Z(ㅋ) 키를 누르면 감귤을 딸 수 있어요');
   if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배 아프고, 캔은 닿으면 2배 아파요.` : S.stage === ORUM ? '🍂 가을 붉은오름에 <b style="display:inline;color:#b8431c">낙엽</b>이 쌓여 있어요! 움직이지는 않지만 초록 휴지보다 3배 아파요.' : '🧻 버려진 휴지조각이 돌아다녀요!') + (S.stage === ORUM ? ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 치워요' : ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요'));
   if (parts.length) showBubble(title, parts.join('<br>'));
@@ -6688,6 +6815,7 @@ function updateHud() {
   SHOP_ITEMS.forEach(g => { if (S.bought[g.id] && g.id !== 'watch') ic += `<span title="${g.name}: ${g.desc}">${g.icon}</span>`; });
   if (nearBench()) ic += `<span title="의자: ${BENCH_EVERY}초마다 +${benchHeal()}%">🪑</span>`;
   if (S.warmT > 0) ic += `<span title="몸국: 추위 피해 없음" style="font-size:15px;font-weight:800">${MOMGUK_ICON}${fmt(S.warmT)}</span>`;
+  if (S.legT > 0) ic += `<span title="다리 다침: 이동 속도 절반" style="font-size:15px;font-weight:800">🩹${fmt(S.legT)}</span>`;
   if (S.yumT > 0) ic += `<span title="맛있음: ${YUM_EVERY}초마다 +${YUM_HEAL}%" style="font-size:15px;font-weight:800">😋${fmt(S.yumT)}</span>`;
   if (S.raincoat) ic += '<span title="비옷: 비바람을 막아 줘요">☔</span>';
   setHTML($('#statusIcons'), ic);
@@ -6710,9 +6838,9 @@ function updateHud() {
   setHTML($('#stageName'), placeName()
     + (S.stage === SEA2 ? (S.talk >= TALKS_FOR_DEEP ? '<small style="color:#2a9d8f">오른쪽 끝 ▶ 심해 협곡</small>' : `<small>해녀와 대화 ${S.talk}/${TALKS_FOR_DEEP}</small>`) : ''));   // 바다 속: 해녀와 5번 이야기하면 오른쪽 끝으로 심해 협곡에 감
   // 이전으로·다음으로 버튼은 없음: 화면 끝까지 걸어가거나 문·사다리·포탈을 이용해야만 다른 지역으로 감
-  $('#attackBtn').hidden = !isMonStage(S.stage) && !jellyOn();      // 공격 버튼은 몬스터가 있는 지역(키우기 심해 협곡 포함)에서만
+  $('#attackBtn').hidden = !isMonStage(S.stage) && !jellyOn() && !urchin;   // 공격 버튼은 몬스터가 있는 지역(심해 협곡의 해파리·모래사장의 성게 포함)에서만
   if (S.stage === NAMWON) showFruit();
-  $('#attackBtn').disabled = !monsterInReach() && !jellyInReach();         // 몬스터가 닿는 거리에 있을 때만 눌림
+  $('#attackBtn').disabled = !monsterInReach() && !jellyInReach() && !urchinInReach();   // 몬스터가 닿는 거리에 있을 때만 눌림
   $('#saveBtn').hidden = !rpg();                                           // 저장하기는 키우기에서만
   $('#saveBtn').disabled = !canPlay();
   $('#saveBtn').classList.toggle('nosave', !canSaveHere() || !!S.fast);   // 2배속 중에도 흐리게
@@ -6922,7 +7050,7 @@ function canRevive(type, reason) { return rpg() && (S.food.glass || 0) > 0 && (t
 function revive() {
   S.food.glass--; S.revives = (S.revives || 0) + 1;
   ['mapModal', 'shopModal', 'bagModal', 'dogamModal', 'clockModal', 'eatModal', 'quitModal'].forEach(closeModal);
-  S.paused = false; S.danger = null; S.jump = null; S.hp = 50;   // 레벨·장비·음식·코인은 모두 그대로
+  S.paused = false; S.danger = null; S.jump = null; S.hp = 50; S.legT = 0;   // 레벨·장비·음식·코인은 모두 그대로 (다친 다리는 나음)
   S.exp = Math.max(0, S.exp - REVIVE_EXP);
   if (S.home === HOME_SEO) { changeStage(SEOGWIPO, null); S.char = { ...SEO_START }; positionChar(); }   // 고향 서귀포: 서귀포 시내로
   else changeStage(0, S.startDong);   // 처음에 고른 동네로
@@ -7006,6 +7134,8 @@ function loop(t) {
     if (S.running) dangerTick(dt);
     if (S.running) monsterTick(dt);
     if (S.running) jellyTick(dt);
+    if (S.running) urchinTick();
+    if (S.running) legTick(dt);
     if (S.running) beeTick(dt);
     if (S.running) benchTick(dt);
     if (S.running && S.stay >= 30) { S.stay -= 30; weatherTick(); }
@@ -7499,6 +7629,18 @@ const I18N_EN = [
   ['⚡ 해파리 공격 -{0}%', '⚡ Jellyfish sting -{0}%'],
   ['⚡ 해파리는 끄떡없어요!', '⚡ The jellyfish is unharmed!'],
   ['해파리에게는 공격이 통하지 않아요. 닿지 않게 피해 다녀요', "Attacks don't work on the jellyfish. Stay away from it"],
+  ['성게가 모래사장에 숨어 있어요! 밟으면 체력 -{0}%, 다리를 다치면 {1}초 동안 느려지니 피해서 지나가요', 'A sea urchin is hiding in the sand! Stepping on it costs {0}% HP, and an injured leg slows you down for {1}s, so walk around it'],
+  ['🦶 성게 가시 -{0}%', '🦶 Sea urchin spines -{0}%'],
+  ['🩹 성게를 밟아 다리를 다쳤어요!', '🩹 You stepped on a sea urchin and hurt your leg!'],
+  ['{0}초 동안 절뚝거리며 이동 속도가 절반으로 느려져요.', 'You limp, and your speed is halved for {0}s.'],
+  ['🦶 성게를 밟았어요!', '🦶 You stepped on a sea urchin!'],
+  ['가시에 찔렸지만 다리는 다치지 않았어요.', 'The spines stung, but your leg is okay.'],
+  ['<br>성게는 사라졌다가 다음 날 낮에 같은 자리에 다시 나와요.', '<br>The sea urchin is gone, but it comes back to the same spot during the next day.'],
+  ['🦵 다리가 다 나았어요!', '🦵 Your leg is all better!'],
+  ['이제 원래 속도로 걸을 수 있어요.', 'You can walk at your normal speed again.'],
+  ['성게는 끄떡없어요!', 'The sea urchin is unharmed!'],
+  ['성게에게는 공격이 통하지 않아요. 밟지 않게 피해 다녀요', "Attacks don't work on the sea urchin. Walk around it so you don't step on it"],
+  ['다리 다침: 이동 속도 절반', 'Injured leg: half speed'],
   ['{0}개 구매 · {1}코인', 'Buy {0} · {1} coins'],
   ['{0}개는 못 담아요', 'No room for {0}'],
   ['{0} {1}{2} 샀다!', '{0} {1}{2} bought!'],
