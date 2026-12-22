@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/", "destination": "/제주 아이의 하루_12.22..html" }
+    { "source": "/", "destination": "/[탐험 게임] 제주 아이의 하루.html" }
   ]
 }
