@@ -180,6 +180,33 @@
   .horse svg { display:block; width:100%; height:auto; }
   .char { position:absolute; transform:translate(-50%,-80%); font-size:clamp(34px,5vw,46px); pointer-events:none; z-index:5;
           filter:drop-shadow(0 3px 2px rgba(0,0,0,.25)); line-height:1; }
+  /* 주인공 그림(KID_SVG 등): 상자는 예전 이모지 크기 그대로(줍기 판정), 그림은 발끝을 캐릭터 자리(상자 위에서 80%)에 맞춰 위로 넘치게 */
+  .char { width:1.373em; height:1em; }
+  .char .kid { position:absolute; left:50%; transform:translateX(-50%); overflow:visible; }
+  .char .walk-kid { width:.97em; height:1.5em; bottom:calc(20% - .06em); }
+  .char .swim-kid { width:2.1em; height:.98em; bottom:calc(20% - .52em); }
+  .char .bike-kid { width:1.7em; height:1.59em; bottom:calc(20% - .07em); }
+  .char.left .kid { transform:translateX(-50%) scaleX(-1); }
+  .char.air .kid-ground { opacity:0; }   /* 점프하는 동안에는 발밑 그림자를 땅(.char-shadow)에 둠 */
+  .kid .arm, .kid .leg, .kid .stroke, .kid .kick, .kid .wheel { transform-box:fill-box; }
+  .kid .leg, .kid .arm { transform-origin:50% 4%; }
+  .kid .stroke.f { transform-origin:0 100%; } .kid .stroke.b { transform-origin:100% 0; } .kid .kick { transform-origin:100% 50%; }
+  .kid .wheel { transform-origin:50% 50%; }
+  .walk-kid .leg { transform-origin:50% 0; }
+  .char.walk .walk-kid .leg.f, .char.walk .walk-kid .arm.b { animation:kidSwing .42s ease-in-out infinite alternate; }
+  .char.walk .walk-kid .leg.b, .char.walk .walk-kid .arm.f { animation:kidSwing .42s ease-in-out infinite alternate-reverse; }
+  .char.walk .swim-kid .stroke.f { animation:kidStroke .6s ease-in-out infinite alternate; }
+  .char.walk .swim-kid .stroke.b { animation:kidStroke .6s ease-in-out infinite alternate-reverse; }
+  .swim-kid .kick.f { animation:kidKick .5s ease-in-out infinite alternate; } .swim-kid .kick.b { animation:kidKick .5s ease-in-out infinite alternate-reverse; }   /* 발차기는 멈춰 있어도 (물에 떠 있으려고) */
+  .char.walk .bike-kid .wheel { animation:kidSpin .7s linear infinite; }
+  .swim-kid .sea { display:none; } .swim-kid.surface .sea { display:inline; } .swim-kid.surface .bub { display:none; }
+  .swim-kid .bub { animation:kidBub 1.6s ease-in infinite; }
+  @keyframes kidSwing { from { transform:rotate(-17deg); } to { transform:rotate(17deg); } }
+  @keyframes kidStroke { from { transform:rotate(-9deg); } to { transform:rotate(9deg); } }
+  @keyframes kidKick { from { transform:rotate(-7deg); } to { transform:rotate(7deg); } }
+  @keyframes kidSpin { to { transform:rotate(360deg); } }
+  @keyframes kidBub { from { transform:translateY(0); opacity:1; } to { transform:translateY(-10px); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { .kid * { animation:none !important; } }
   .tangerine { position:absolute; z-index:1; width:clamp(42px,7vw,68px); transform:translate(-50%,-96%); pointer-events:none; }   /* 서귀포 감귤나무: 배경 그림 */
   .item.oak svg { display:block; width:1.2em; height:auto; }   /* 중산간 나무 */
   .mill { animation:mill 14s linear infinite; }   /* 목장 풍차 */
@@ -1492,6 +1519,12 @@ const MON_SVG = `<svg viewBox="0 0 48 44"><path d="M7 15 L13 6 L20 9 L27 3 L34 8
   <path d="M19 31 Q24 27 29 31" fill="none" stroke="#4a4756" stroke-width="2" stroke-linecap="round"/></svg>`;
 const MON_BLUE_SVG = MON_SVG.replace('#fbfaf5', '#74b4ff').replace('#8f8b80', '#2c5ea8').replace('#c9c5b8', '#3d7ccb');
 const MON_GREEN_SVG = MON_SVG.replace('#fbfaf5', '#7ed37a').replace('#8f8b80', '#2c7a3a').replace('#c9c5b8', '#46a052');
+// 흰 휴지조각만 웃는 얼굴: 순한 눈썹, 반달처럼 웃는 입(혀), 발그레한 볼. 파란·초록 휴지조각은 그대로 찡그린 얼굴
+const MON_WHITE_SVG = MON_SVG
+  .replace('<path d="M13 17 L20 20 M35 17 L28 20" stroke="#4a4756" stroke-width="2" stroke-linecap="round"/>', '<path d="M14 17.5 Q17 15.5 20 17 M28 17 Q31 15.5 34 17.5" fill="none" stroke="#4a4756" stroke-width="1.8" stroke-linecap="round"/>')
+  .replace('<path d="M19 31 Q24 27 29 31" fill="none" stroke="#4a4756" stroke-width="2" stroke-linecap="round"/>',
+    '<ellipse cx="13.5" cy="28.5" rx="3" ry="1.8" fill="#f7a1ad" opacity=".55"/><ellipse cx="34.5" cy="28.5" rx="3" ry="1.8" fill="#f7a1ad" opacity=".55"/>' +
+    '<path d="M18 28.5 Q24 30 30 28.5 Q29 35 24 35 Q19 35 18 28.5 Z" fill="#4a4756" stroke="#4a4756" stroke-width="1.2" stroke-linejoin="round"/><path d="M20.6 32.6 Q24 31 27.4 32.6 Q26 34.6 24 34.6 Q22 34.6 20.6 32.6 Z" fill="#f08a96"/>');
 // 찌그러진 깡통: 가운데가 움푹 들어가고 윗면이 기울어짐
 const MON_CAN_SVG = `<svg viewBox="0 0 48 52"><path d="M10 11 L37 7 L39 18 L33 25 L39 33 L37 45 Q25 51 12 46 L9 35 L15 27 L8 19 Z" fill="#d94b4b" stroke="#6f2323" stroke-width="1.6" stroke-linejoin="round"/>
   <path d="M8.6 17 L38.6 13 L39 18 L36.5 21 L10.5 22 Z M9.6 37 L38.2 37 L37.6 41 L10.8 42 Z" fill="#f3efe6"/>
@@ -1512,7 +1545,7 @@ const MON_LEAF_SVG = `<svg viewBox="0 0 48 50"><path d="M24 46 L24 49" stroke="#
   <path d="M20 33 Q24 30 28 33" fill="none" stroke="#3a1a10" stroke-width="2" stroke-linecap="round"/></svg>`;
 // 몬스터 종류: 공격력, 키우기에서 주울 때의 코인(확률·개수)과 경험치. 지역이 아니라 종류를 따름
 const MON_KINDS = {
-  white: { svg: MON_SVG, dmg: MON_DMG, chance: 0.5, coin: 1, exp: 1 },
+  white: { svg: MON_WHITE_SVG, dmg: MON_DMG, chance: 0.5, coin: 1, exp: 1 },
   blue:  { svg: MON_BLUE_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 2, exp: 3 },
   green: { svg: MON_GREEN_SVG, dmg: MON_DMG * 4, chance: 0.25, coin: 5, exp: 5 },
   can:   { svg: MON_CAN_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 3, exp: [2, 5], hp: 200, name: '캔', icon: '🥫' },   // 경험치는 2~5 중 무작위
@@ -4699,8 +4732,8 @@ function txSpec(s) {
   else if (s === WARE) { room('concrete', .6, 'concrete', .7, 62); light = { kind: 'cave', fy: 62 }; }
   else if (s === TUNNEL) { add('concrete', 0, 38, 200, .6); add('asphalt', 38, 100, 140, .7); light = { kind: 'cave', fy: 38 }; }
   else if (s === SEA2) {
-    add('caustic', 0, 86, 260, .36, { blend: 'overlay', fade: 'bottom', anim: 'drift2', ts: 260, td: 28 });
-    add('caustic', 0, 86, 380, .22, { blend: 'overlay', fade: 'bottom', anim: 'drift', ts: 380, td: 45 });
+    add('caustic', 0, 86, 260, .22, { blend: 'overlay', fade: 'bottom', anim: 'drift2', ts: 260, td: 28 });
+    add('caustic', 0, 86, 380, .13, { blend: 'overlay', fade: 'bottom', anim: 'drift', ts: 380, td: 45 });
     add('sand', 80, 100, 140, .85, { fade: 'top' }); light = { kind: 'sea' };
   }
   else if (s === DEEP) { add('stone', 0, 100, 220, .55); light = { kind: 'cave' }; }
@@ -5047,7 +5080,7 @@ function renderStage() {
 
   const target = document.createElement('div'); target.className = 'target-dot'; scene.appendChild(target);
   const shadow = document.createElement('div'); shadow.className = 'char-shadow'; scene.appendChild(shadow);
-  const ch = document.createElement('div'); ch.className = 'char'; ch.textContent = '🧒'; scene.appendChild(ch);
+  const ch = document.createElement('div'); ch.className = 'char'; scene.appendChild(ch);   // 그림은 positionChar가 넣음
   const night = document.createElement('div'); night.className = 'night'; scene.appendChild(night);
   let sw = null;   // 라산이네 오두막 통창 오른쪽 전등 스위치: 밤 어둠 위에 두어 불을 꺼도 찾을 수 있음
   if (s === CABIN && switchAt()) {   // 라산이네·한씨네·남원읍 오두막
@@ -5065,13 +5098,121 @@ function renderStage() {
   updateSky();
 }
 
+/* ---------------- 주인공 그림 (사실적인 어린이) ---------------- */
+// 걷기·수영·자전거 세 가지. 빛을 받는 쪽은 밝고 반대쪽은 그늘지게 그라데이션으로 칠하고, 발밑에 그림자를 둠
+// .char 상자(1.373em × 1em, 줍기 판정에 쓰임)는 예전 이모지와 같고, 그림만 상자 위로 넘치게 그림 (발끝 = 캐릭터 자리)
+// 움직이는 동안(.walk) 팔다리를 흔들고 바퀴를 굴림. 왼쪽으로 가면(.left) 좌우를 뒤집음
+const KID_DEFS = `<radialGradient id="kidSkin" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#ffe4cf"/><stop offset=".6" stop-color="#f5c6a2"/><stop offset="1" stop-color="#d69873"/></radialGradient>
+  <linearGradient id="kidLimb" x1="0" x2="1"><stop offset="0" stop-color="#fad5b8"/><stop offset=".55" stop-color="#eebb95"/><stop offset="1" stop-color="#cc8e69"/></linearGradient>
+  <linearGradient id="kidHair" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#4d362b"/><stop offset=".5" stop-color="#2a1c16"/><stop offset="1" stop-color="#150d0a"/></linearGradient>
+  <linearGradient id="kidShirt" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#ffbc62"/><stop offset=".55" stop-color="#f58a1f"/><stop offset="1" stop-color="#c5600d"/></linearGradient>
+  <linearGradient id="kidPants" x1="0" x2="1"><stop offset="0" stop-color="#5185c6"/><stop offset=".6" stop-color="#335f9c"/><stop offset="1" stop-color="#21416d"/></linearGradient>
+  <linearGradient id="kidShoe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e0e4e9"/><stop offset="1" stop-color="#a9b0b9"/></linearGradient>
+  <radialGradient id="kidGround"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
+// 얼굴 (3/4 앞모습, 오른쪽을 봄): 눈(흰자·눈동자·반짝임)·눈썹·코 그늘·웃는 입·볼 홍조
+const KID_FACE = `<path d="M16.6 14.2 Q18.2 13.1 19.8 14.1 M22.6 14.1 Q24.2 13.1 25.8 14.2" stroke="#2a1c16" stroke-width=".7" fill="none" stroke-linecap="round"/>
+  <ellipse cx="18.2" cy="15.5" rx="1.55" ry="1.85" fill="#fff"/><circle cx="18.6" cy="15.7" r="1.25" fill="#4a2c1c"/><circle cx="18.7" cy="15.8" r=".62" fill="#120907"/><circle cx="19.1" cy="15.1" r=".42" fill="#fff"/>
+  <ellipse cx="24.2" cy="15.5" rx="1.5" ry="1.85" fill="#fff"/><circle cx="24.6" cy="15.7" r="1.25" fill="#4a2c1c"/><circle cx="24.7" cy="15.8" r=".62" fill="#120907"/><circle cx="25.1" cy="15.1" r=".42" fill="#fff"/>
+  <path d="M16.4 12.4 Q18 11.6 19.6 12.2 M22.8 12.2 Q24.4 11.6 26 12.4" stroke="#2a1c16" stroke-width=".85" fill="none" stroke-linecap="round"/>
+  <path d="M22.3 16.8 Q23.3 18.7 21.9 19.1" stroke="#c4845f" stroke-width=".7" fill="none" stroke-linecap="round"/>
+  <path d="M19.3 20.5 Q21.4 22.3 23.7 20.3" stroke="#a24f3c" stroke-width=".9" fill="#fff" stroke-linecap="round"/>
+  <ellipse cx="16.6" cy="18.9" rx="1.8" ry="1" fill="#f2857c" opacity=".35"/><ellipse cx="26.2" cy="18.7" rx="1.5" ry=".9" fill="#f2857c" opacity=".3"/>`;
+const KID_SVG = `<svg class="kid walk-kid" viewBox="0 0 40 62" aria-hidden="true"><defs>${KID_DEFS}</defs>
+  <ellipse class="kid-ground" cx="20" cy="59.6" rx="12.5" ry="2.7" fill="url(#kidGround)"/>
+  <g class="arm b"><path d="M14.6 26.4 Q11 26.8 10.2 31.6 L13.8 32.4 Z" fill="#c25d0d"/><path d="M10.6 31 Q10 35 10.8 38.4 L12.9 38.6 Q13.4 35 13.7 31.8 Z" fill="#d49470"/><ellipse cx="11.9" cy="39.4" rx="1.6" ry="1.9" fill="#d18f6b"/></g>
+  <g class="leg b"><path d="M14 39.6 L19.8 39.6 L19.4 46.6 L14.2 46.6 Z" fill="#21416d"/><path d="M15 46.4 L18.6 46.4 L18.3 55.4 L15.4 55.4 Z" fill="#cf8f6b"/><rect x="15.2" y="54.8" width="3.2" height="2" rx=".6" fill="#d9dde2"/>
+    <path d="M14.6 56.6 Q14.4 59.6 16 59.8 L21.4 59.8 Q22.4 59.4 21.2 58 Q19.6 57.4 18.6 56.4 Z" fill="#c3c9d1"/><path d="M14.7 59.3 L21.8 59.3" stroke="#7d848e" stroke-width=".8"/></g>
+  <g class="leg f"><path d="M20.2 39.6 L26.2 39.6 L26 46.8 L20.6 46.8 Z" fill="url(#kidPants)"/><path d="M20.7 46.2 L26 46.2" stroke="#1d3a63" stroke-width=".7"/>
+    <path d="M21.4 46.6 L25 46.6 L24.7 55.6 L21.7 55.6 Z" fill="url(#kidLimb)"/><path d="M22 50.4 Q23.2 51 24.4 50.4" stroke="#c4845f" stroke-width=".5" fill="none" opacity=".7"/><rect x="21.5" y="55" width="3.3" height="2" rx=".6" fill="#f1f3f5"/>
+    <path d="M21 56.8 Q20.8 59.8 22.4 60 L28.2 60 Q29.4 59.6 28.2 58.1 Q26.4 57.5 25.2 56.6 Z" fill="url(#kidShoe)"/><path d="M22.6 58.4 Q24.6 57.6 26.4 58.4" stroke="#f58a1f" stroke-width=".8" fill="none"/><path d="M21.1 59.5 L28.7 59.5" stroke="#8d949e" stroke-width=".9"/></g>
+  <path d="M13.4 26.4 Q20 24.6 26.6 26.4 L27 31 L26.6 40.6 Q20 41.9 13.4 40.6 L13 31 Z" fill="url(#kidShirt)"/>
+  <path d="M24.6 27 Q26.8 33 25.8 40.4 L26.6 40.4 L27 31 Z" fill="#b5560b" opacity=".45"/><path d="M13.6 39.2 Q20 40.5 26.4 39.2" stroke="#c5600d" stroke-width=".8" fill="none"/>
+  <path d="M16 34.2 Q17.8 35.8 17.2 39.2 M23.4 35 Q22.6 37 23.6 39.4" stroke="#c5600d" stroke-width=".6" fill="none" opacity=".55"/>
+  <circle cx="21.4" cy="32.4" r="2.3" fill="#fff3d6" opacity=".9"/><circle cx="21.4" cy="32.7" r="1.45" fill="#ff9a2a"/><path d="M21.4 31.1 q1.1 -.9 2 .1" stroke="#3f8a3a" fill="none" stroke-width=".7"/>
+  <path d="M18 22.2 L22.6 22.2 L22.4 26.4 Q20.2 27.5 18.2 26.4 Z" fill="#dca07b"/><path d="M18.2 23.4 Q20.4 25 22.5 23.2" stroke="#b97753" stroke-width=".6" fill="none" opacity=".6"/>
+  <path d="M16.4 25.7 Q20 28.9 23.8 25.7" fill="none" stroke="#c5600d" stroke-width="1.1"/>
+  <path d="M11.6 14.6 Q11 5.4 20.4 4.6 Q29.4 4.8 29.6 13.8 Q29.2 18 28.2 19 L12.6 19.4 Q11.4 17.6 11.6 14.6 Z" fill="url(#kidHair)"/>
+  <ellipse cx="28.1" cy="15.9" rx="1.1" ry="2" fill="#e0a27d"/><ellipse cx="12.7" cy="15.7" rx="1.7" ry="2.4" fill="#eab08c"/><path d="M12.5 14.5 q.9 1.2 .2 2.4" stroke="#c4845f" fill="none" stroke-width=".6"/>
+  <path d="M13.2 12.8 Q13.4 6.8 20.6 6.6 Q27.8 6.8 28.2 13 Q28.6 19.6 24.6 22.4 Q21.4 24.2 18.2 23 Q13.6 21 13.2 16 Z" fill="url(#kidSkin)"/>
+  <path d="M26.4 13 Q28.6 18.6 24.6 22.4 Q26.7 18.6 26.4 13 Z" fill="#c4845f" opacity=".35"/>
+  ${KID_FACE}
+  <path d="M12.8 13.4 Q12.6 5 20.8 4.8 Q28.6 5 29 12.4 Q27.4 9.6 25.2 10.4 Q23.6 8.6 21.4 10.2 Q19.4 8.4 17.4 10.6 Q15 9.6 13.8 12 Z" fill="url(#kidHair)"/>
+  <path d="M16 7.4 Q20.4 5.6 25 7" stroke="#8a6a58" stroke-width="1" fill="none" opacity=".55" stroke-linecap="round"/><path d="M20.6 4.9 Q21.6 3 23.4 3.4" stroke="#2a1c16" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <g class="arm f"><path d="M25.6 26.4 Q29.2 26.6 30.2 31 L26.8 32 Z" fill="url(#kidShirt)"/><path d="M27 31.4 L29.9 30.9 Q30.6 35 29.8 38.4 L27.6 38.5 Q27.1 35 27 31.4 Z" fill="url(#kidLimb)"/>
+    <ellipse cx="28.7" cy="39.3" rx="1.7" ry="2" fill="#eebb95"/><path d="M27.4 39.8 Q28.6 40.8 29.9 39.8" stroke="#c4845f" stroke-width=".45" fill="none"/></g></svg>`;
+// 수영 (옆모습, 엎드려 자유형): 수영모·물안경·래시가드. 바다 위(surface)에서는 몸 아래쪽이 물에 잠기고 물보라가 이는 모습, 물속에서는 입에서 공기 방울
+const KID_SWIM = surface => `<svg class="kid swim-kid${surface ? ' surface' : ''}" viewBox="0 0 64 30" aria-hidden="true"><defs>${KID_DEFS}
+  <linearGradient id="kidCap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa2ec"/><stop offset="1" stop-color="#1a4f8f"/></linearGradient>
+  <linearGradient id="kidSuit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb062"/><stop offset=".55" stop-color="#f27a22"/><stop offset="1" stop-color="#b8540f"/></linearGradient>
+  <radialGradient id="kidLens" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#bff1ff"/><stop offset=".5" stop-color="#3b86b3"/><stop offset="1" stop-color="#122f45"/></radialGradient>
+  <radialGradient id="kidWater" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#1f86ba" stop-opacity=".7"/><stop offset=".7" stop-color="#2f97c9" stop-opacity=".45"/><stop offset="1" stop-color="#2f97c9" stop-opacity="0"/></radialGradient></defs>
+  <g class="stroke b"><path d="M40 16.8 Q32 21 25 21.6 Q23.4 21.4 24 20.4 Q31 19.4 39 15.2 Z" fill="#cf8f6b"/><ellipse cx="24.2" cy="21" rx="1.6" ry="1.2" fill="#cf8f6b"/></g>
+  <g class="kick b"><path d="M21.6 15.8 L7.4 17.6 Q4.2 18.2 4 19.4 Q5 20.8 7.6 19.9 L21.8 19 Z" fill="#d49470"/></g>
+  <g class="kick f"><path d="M21 13.4 L6.4 12.6 Q3 12.8 2.6 14.3 Q3.4 16 6.2 15.8 L21 17.2 Z" fill="url(#kidLimb)"/></g>
+  <path d="M19 11.8 Q30 9.4 42 11 Q46.2 12.2 46.2 15.9 Q45.8 19.6 41.6 20.6 Q30 22 19.4 19.4 Q17.2 15.6 19 11.8 Z" fill="url(#kidSuit)"/>
+  <path d="M23.4 12.4 Q32 10.8 40.6 12" stroke="#fff" stroke-width=".9" fill="none" opacity=".75"/><path d="M22 18.6 Q31 20.4 40 19.4" stroke="#8f3f0a" stroke-width=".7" fill="none" opacity=".45"/>
+  <ellipse cx="50.6" cy="15" rx="6.4" ry="6.1" fill="url(#kidSkin)"/>
+  <path d="M43.8 14.4 Q43.8 7.4 50.6 7.5 Q56.6 7.7 57.2 12.6 Q53 10.6 49 11.7 Q46.1 12.8 45.3 16.8 Q43.8 16 43.8 14.4 Z" fill="url(#kidCap)"/><path d="M46.6 9.6 Q49.4 8.2 52.6 8.6" stroke="#cfe8ff" stroke-width=".8" fill="none" opacity=".7" stroke-linecap="round"/>
+  <path d="M44.6 14 Q50 13.6 56.8 13.4" stroke="#1d2b38" stroke-width="1.2" fill="none"/><ellipse cx="54.8" cy="14.3" rx="2.4" ry="1.9" fill="url(#kidLens)" stroke="#1d2b38" stroke-width=".6"/><circle cx="54" cy="13.6" r=".5" fill="#fff"/>
+  <path d="M53.6 18.6 Q55 19.6 56.4 18.4" stroke="#a24f3c" stroke-width=".8" fill="none" stroke-linecap="round"/><ellipse cx="53" cy="17.4" rx="1.2" ry=".7" fill="#f2857c" opacity=".35"/>
+  <g class="stroke f"><path d="M42 12.4 Q50 6.2 60.2 6.4 Q62.6 7 61.6 8.6 Q51 9.4 44.4 15 Z" fill="url(#kidLimb)"/><ellipse cx="61.4" cy="7.5" rx="1.7" ry="1.3" fill="#eebb95"/></g>
+  <g class="sea"><ellipse cx="32" cy="20.4" rx="32" ry="6.4" fill="url(#kidWater)"/>
+    <path d="M3 18.2 Q10 16.6 17 18 T31 17.8 T45 18 T61 17.8" stroke="#f4fcff" stroke-width="1" fill="none" opacity=".85" stroke-linecap="round"/><path d="M8 21.6 Q20 23.6 32 22.4 T56 21.4" stroke="#e6f8ff" stroke-width=".6" fill="none" opacity=".5" stroke-linecap="round"/>
+    <circle cx="3.4" cy="15.4" r="1.1" fill="#fff" opacity=".8"/><circle cx="6.4" cy="14.2" r=".7" fill="#fff" opacity=".7"/><circle cx="1.6" cy="13.6" r=".6" fill="#fff" opacity=".6"/></g>
+  <g class="bub"><circle cx="58.6" cy="20.6" r=".9" fill="none" stroke="#e6f8ff" stroke-width=".5"/><circle cx="60.4" cy="23.6" r="1.3" fill="none" stroke="#e6f8ff" stroke-width=".5"/><circle cx="59" cy="27" r=".7" fill="none" stroke="#e6f8ff" stroke-width=".5"/></g></svg>`;
+// 자전거 (옆모습): 헬멧을 쓰고 몸을 앞으로 숙여 페달을 밟음. 바퀴에는 바퀴살과 고무 타이어
+const KID_WHEEL = x => `<g transform="translate(${x} 43)"><g class="wheel"><circle r="10" fill="none" stroke="#1f2328" stroke-width="2.6"/><circle r="8.5" fill="none" stroke="#b9c0c8" stroke-width=".9"/>
+  <path d="M0 -8 V8 M-8 0 H8 M-5.7 -5.7 L5.7 5.7 M-5.7 5.7 L5.7 -5.7" stroke="#d3d8de" stroke-width=".45"/><circle r="1.4" fill="#8d949c"/><path d="M-7.2 -7.2 A10 10 0 0 1 3.6 -9.4" stroke="#5a6068" stroke-width=".8" fill="none"/></g></g>`;
+const KID_BIKE_SVG = `<svg class="kid bike-kid" viewBox="0 0 60 56" aria-hidden="true"><defs>${KID_DEFS}
+  <linearGradient id="kidFrame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cc4b2"/><stop offset="1" stop-color="#137568"/></linearGradient>
+  <linearGradient id="kidHelm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a66"/><stop offset=".6" stop-color="#e3402f"/><stop offset="1" stop-color="#a32314"/></linearGradient></defs>
+  <ellipse class="kid-ground" cx="30" cy="53.4" rx="27" ry="2.6" fill="url(#kidGround)"/>
+  ${KID_WHEEL(13)}${KID_WHEEL(47)}
+  <path d="M13 41.6 L28 40.4 M13 44.4 L28 45.6" stroke="#6c737b" stroke-width=".6"/><circle cx="28" cy="43" r="3" fill="none" stroke="#6c737b" stroke-width="1"/>
+  <g class="leg b"><path d="M23.4 22.4 L31.6 28.4 L29.8 31.2 L22.2 25.8 Z" fill="#21416d"/><path d="M30 29.4 L26.6 38 L24.6 37.6 L28.4 29 Z" fill="#cf8f6b"/><path d="M23.6 37.4 Q23.2 39.6 24.6 39.8 L28.4 39.8 Q29 39.2 28 38.2 Q26.8 37.8 26.2 37.2 Z" fill="#c3c9d1"/></g>
+  <path d="M28 43 L25.4 38.6" stroke="#3c4046" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M13 43 L28 43 L25 27 Z" fill="none" stroke="url(#kidFrame)" stroke-width="2.1" stroke-linejoin="round"/><path d="M25.2 28 L42 27.2 M28 43 L43.4 31.2 M42.6 27 L47 43" stroke="url(#kidFrame)" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M25 27 L24.6 25.4" stroke="#3c4046" stroke-width="1.2"/><path d="M21.4 25.4 Q25 24 28.6 25.2 L28 26.6 Q25 25.8 22 26.6 Z" fill="#26272b"/>
+  <path d="M42 27.2 L41.4 22.6" stroke="#3c4046" stroke-width="1.4"/><path d="M41.2 22.6 Q44.4 21.6 46.4 23.4" stroke="#2c2f34" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M28 43 L30.8 47.6" stroke="#3c4046" stroke-width="1.3" stroke-linecap="round"/><rect x="29" y="47.2" width="4.2" height="1.3" rx=".4" fill="#2c2f34"/>
+  <g class="leg f"><path d="M24 23 L34.6 30.8 L32.6 33.6 L22.8 26.6 Z" fill="url(#kidPants)"/><path d="M33.8 32 L31.6 46.4 L29.6 46.2 L31.6 31.6 Z" fill="url(#kidLimb)"/><rect x="29.6" y="45.2" width="2.4" height="1.6" rx=".5" fill="#f1f3f5"/>
+    <path d="M28.8 46.2 Q28.4 48.6 30 48.8 L34.8 48.8 Q35.6 48.2 34.6 47 Q33 46.6 32 45.8 Z" fill="url(#kidShoe)"/></g>
+  <path d="M30.4 12.6 Q37 16 44 22.6 L42.8 24 Q36 18.6 29.6 15.2 Z" fill="#d49470"/>
+  <path d="M21.8 24.8 Q21 17 27.2 11.6 Q31.2 9.8 34.6 11.4 Q36.6 13 35.8 15.4 L29.4 25.4 Q25 26.6 21.8 24.8 Z" fill="url(#kidShirt)"/><path d="M23.4 22.6 Q27 23.6 30.2 22" stroke="#c5600d" stroke-width=".6" fill="none" opacity=".6"/>
+  <circle cx="30" cy="17" r="1.8" fill="#fff3d6" opacity=".9"/><circle cx="30" cy="17.2" r="1.1" fill="#ff9a2a"/>
+  <path d="M33 10.6 L35.6 9.6 L36.6 12.6 L34 13.6 Z" fill="#dca07b"/>
+  <path d="M33.4 8.6 Q33 11.2 34.6 12.2 L35.8 9.6 Z" fill="url(#kidHair)"/>
+  <ellipse cx="38.4" cy="8.6" rx="5" ry="5.1" fill="url(#kidSkin)"/><ellipse cx="35.4" cy="8.8" rx="1.1" ry="1.6" fill="#e0a27d"/>
+  <ellipse cx="40.1" cy="8" rx=".95" ry="1.15" fill="#fff"/><circle cx="40.4" cy="8.1" r=".72" fill="#2a170f"/><circle cx="40.6" cy="7.7" r=".26" fill="#fff"/>
+  <ellipse cx="42.4" cy="7.9" rx=".7" ry="1.05" fill="#fff"/><circle cx="42.6" cy="8" r=".6" fill="#2a170f"/>
+  <path d="M39.2 6.4 Q40.2 5.9 41.2 6.3" stroke="#2a1c16" stroke-width=".55" fill="none"/><path d="M43.2 8.6 Q44 9.8 43 10.2" stroke="#c4845f" stroke-width=".55" fill="none"/>
+  <path d="M40.4 11.2 Q41.6 12.2 42.8 11" stroke="#a24f3c" stroke-width=".7" fill="none" stroke-linecap="round"/><ellipse cx="39.4" cy="10.4" rx="1.1" ry=".6" fill="#f2857c" opacity=".35"/>
+  <path d="M32.6 7 Q33.2 1 39.6 1.2 Q45 1.8 44.6 6 Q41 4.6 37 5.6 Q34.4 6.4 33.8 8.6 Z" fill="url(#kidHelm)"/><path d="M36 2.6 L35.2 5 M39 2 L38.5 4.6 M41.8 2.6 L41.5 4.8" stroke="#7d1a10" stroke-width=".6"/>
+  <path d="M35.4 2.4 Q38.4 1.2 41.6 2" stroke="#ffd0c8" stroke-width=".7" fill="none" opacity=".7" stroke-linecap="round"/><path d="M34.8 8.6 Q36 11.8 38.6 12.6" stroke="#2a2a2e" stroke-width=".5" fill="none"/>
+  <path d="M32 11.4 Q35.6 11.6 36 14.6 L32.6 15.8 Z" fill="url(#kidShirt)"/><path d="M34.4 14 L45 22.4 L43.8 24 L33 15.8 Z" fill="url(#kidLimb)"/><ellipse cx="45.4" cy="23.1" rx="1.6" ry="1.4" fill="#eebb95"/></svg>`;
+let kidLeft = false;   // 마지막으로 왼쪽으로 걸었는지 (지역을 옮겨도 바라보는 쪽을 이어 감)
+function kidHTML() {
+  if (inSea(S.char.x, S.char.y) || S.stage === SEA2 || S.stage === DEEP) return KID_SWIM(S.stage !== SEA2 && S.stage !== DEEP);
+  return S.bought.bike && (S.stage === 0 || isCoast(S.stage)) ? KID_BIKE_SVG : KID_SVG;
+}
+function kidMotion() {   // 조금씩 움직이면 걷는 중(.walk), 왼쪽으로 가면 .left. 순간 이동(문·포탈)은 걷기로 치지 않음
+  const ch = els.ch, dx = ch._px == null ? 0 : S.char.x - ch._px, dy = ch._py == null ? 0 : S.char.y - ch._py;
+  if ((Math.abs(dx) > .005 || Math.abs(dy) > .005) && Math.abs(dx) < 4 && Math.abs(dy) < 6) {
+    ch.classList.add('walk'); clearTimeout(ch._wt); ch._wt = setTimeout(() => ch.classList.remove('walk'), 160);
+    if (Math.abs(dx) > .005) kidLeft = dx < 0;
+  }
+  ch.classList.toggle('left', kidLeft);
+  ch._px = S.char.x; ch._py = S.char.y;
+}
+
 function positionChar() {
   els.ch.style.left = S.char.x + '%'; els.ch.style.top = S.char.y + '%';
   const j = S.jump, up = j ? Math.sin(Math.PI * j.t / j.dur) * j.h : 0;   // 점프한 높이(px)
   els.ch.style.transform = up ? `translate(-50%, calc(-80% - ${up.toFixed(1)}px))` : '';
   els.shadow.style.display = up ? 'block' : 'none';
   els.shadow.style.left = S.char.x + '%'; els.shadow.style.top = S.char.y + '%';
-  setHTML(els.ch, inSea(S.char.x, S.char.y) || S.stage === SEA2 || S.stage === DEEP ? '🏊' : S.bought.bike && (S.stage === 0 || isCoast(S.stage)) ? '🚴' : '🧒');
+  setHTML(els.ch, kidHTML());   // 걷기·수영(바다·물속)·자전거(연동·해안도로) 그림
+  kidMotion(); els.ch.classList.toggle('air', !!up);
 }
 
 const SKY = [[0, [191, 232, 255]], [0.55, [124, 198, 255]], [0.8, [255, 170, 110]], [1, [40, 44, 96]]];
@@ -6820,7 +6961,7 @@ $('#retryBtn').onclick = () => { closeModal('endModal'); showScreen('titleScreen
 /* ---------------- 로고 화면: 페이지를 열 때 한 번. 1초 동안 천천히 나타나 1초 머문 뒤 천천히 사라짐 ---------------- */
 const SPLASH_IN = 1000, SPLASH_MS = 1000;
 $('#splash img').decode().catch(() => {}).then(() => {   // 이미지가 준비된 뒤에 나타나기 시작
-  requestAnimationFrame(() => $('#splash').classList.add('in'));
+  requestAnimationFrame(() => $('#splash')?.classList.add('in'));   // 탭이 뒤에 있으면 이 그림 순서가 늦게 와서, 로고 화면이 이미 치워졌을 수 있음
   setTimeout(() => {
     const sp = $('#splash');
     sp.classList.add('bye');                 // 부드럽게 사라진 다음 치움
