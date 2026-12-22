@@ -499,6 +499,17 @@
   @keyframes portalFlow { to { background-position:0 300%; } }
   @keyframes portalGlow { from { opacity:.7; transform:scaleY(.9); } to { opacity:1; transform:scaleY(1.1); } }
   .art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  /* 배경 질감과 빛 (artTexture): 그림 위·사람과 물건 아래 */
+  .tx-wrap { position:absolute; inset:0; pointer-events:none; }
+  .tx, .lt { position:absolute; pointer-events:none; }
+  .tx { overflow:hidden; mix-blend-mode:soft-light; }
+  .tx > i { position:absolute; inset:0; background-repeat:repeat; }
+  .tx.drift > i { right:calc(-1 * var(--ts)); animation:txDrift var(--td) linear infinite; }
+  .tx.drift2 > i { left:calc(-1 * var(--ts)); bottom:calc(-1 * var(--ts)); animation:txDrift2 var(--td) linear infinite; }
+  @keyframes txDrift { to { transform:translateX(calc(-1 * var(--ts))); } }
+  @keyframes txDrift2 { to { transform:translate(var(--ts), calc(-1 * var(--ts))); } }
+  @media (prefers-reduced-motion: reduce) { .tx > i { animation:none !important; } }
+  .sky::before { content:''; position:absolute; inset:0; background:linear-gradient(rgba(0,32,96,.16), rgba(0,32,96,0) 75%); pointer-events:none; }   /* 하늘: 위로 갈수록 짙은 파랑 */
 
   footer { font-size:11px; color:#9a96a6; padding:10px; text-align:center; }
 
@@ -4543,6 +4554,191 @@ const RAINCOAT_SVG = `<svg width="20" height="22" viewBox="0 0 22 24" style="dis
   <path d="M7 2 Q11 0 15 2 L20 8 L18 10 L16 8 L16 22 L6 22 L6 8 L4 10 L2 8 Z" fill="#ffd23f" stroke="#b88a00" stroke-width="1.2"/>
   <path d="M8 2 Q11 6 14 2" fill="#f2b900"/><circle cx="11" cy="12" r="1" fill="#b88a00"/><circle cx="11" cy="16" r="1" fill="#b88a00"/></svg>`;
 
+/* ---------------- 배경 질감과 빛 ---------------- */
+// 그림 위에 재질별 질감(잔디·모래·돌·나무·벽·콘크리트·아스팔트·물결·물속 빛무늬)과 빛(지평선 안개·햇빛·그늘·실내 구석 그늘)을 얇게 겹쳐 현실감을 더함
+// 질감 그림은 처음 한 번만 캔버스로 만들어 CSS 변수(--tx-이름)에 담아 둠. 모두 50% 회색 둘레의 흑백이라, soft-light로 겹치면 색은 그대로 두고 명암만 거칠어짐
+// 질감 층은 그림(z-index 없음) 바로 위, 사람·물건·도로·말(z-index 1 이상) 아래에 놓이고 누르기를 막지 않음
+function txRand(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// 이어 붙여도 이음매가 없는 부드러운 잡음 (0~1, 평균 0.5). cx·cy = 가로·세로 격자 수 (가로로 길쭉한 결은 cy를 크게)
+function txNoise(w, h, cx, cy, oct, rnd) {
+  const out = new Float32Array(w * h); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++, cx *= 2, cy *= 2, amp *= .5) {
+    const g = Array.from({ length: cx * cy }, rnd);
+    for (let y = 0; y < h; y++) {
+      const fy = y / h * cy, y0 = fy | 0, ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = y0 * cx, r1 = (y0 + 1) % cy * cx;
+      for (let x = 0; x < w; x++) {
+        const fx = x / w * cx, x0 = fx | 0, tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cx;
+        const a = g[r0 + x0] + (g[r0 + x1] - g[r0 + x0]) * sx, b = g[r1 + x0] + (g[r1 + x1] - g[r1 + x0]) * sx;
+        out[y * w + x] += amp * (a + (b - a) * sy);
+      }
+    }
+    tot += amp;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= tot;
+  return out;
+}
+// 질감 한 장 만들기: pix(px, rnd, w, h)로 밝기(128 = 그대로)를 정하고, marks(ctx, rnd, dot)로 풀잎·알갱이·구멍을 그림 (가장자리는 반대편에도 그려 이음매 없음)
+function txMake(w, h, seed, pix, marks) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), rnd = txRand(seed), px = new Float32Array(w * h).fill(128);
+  pix(px, rnd, w, h);
+  const img = ctx.createImageData(w, h);
+  for (let i = 0; i < px.length; i++) { const v = px[i] < 0 ? 0 : px[i] > 255 ? 255 : px[i]; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+  ctx.putImageData(img, 0, 0);
+  const wrap = (x, y, m, fn) => { for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) if (x + dx > -m && x + dx < w + m && y + dy > -m && y + dy < h + m) fn(x + dx, y + dy); };
+  const dot = (x, y, r, col) => wrap(x, y, r + 1, (X, Y) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); });
+  if (marks) marks(ctx, rnd, dot, wrap, w, h);
+  return c.toDataURL();
+}
+const txFine = (px, rnd, k) => { for (let i = 0; i < px.length; i++) px[i] += (rnd() - .5) * k; };   // 고운 알갱이
+const txBlot = (px, n, k) => { for (let i = 0; i < px.length; i++) px[i] += (n[i] - .5) * k; };      // 얼룩 (밝고 어두운 넓은 자리)
+const TX_MAKERS = {
+  grain: () => txMake(128, 128, 11, (px, r) => txFine(px, r, 64)),
+  grass: () => txMake(256, 256, 21, (px, r, w, h) => { txBlot(px, txNoise(w, h, 3, 3, 4, r), 230); txFine(px, r, 24); }, (ctx, r, dot, wrap) => {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2600; i++) {   // 위로 뻗은 풀잎: 밑은 그늘, 끝은 햇빛
+      const x = r() * 256, y = r() * 256, len = 3 + r() * 8, a = (r() - .5) * .8, light = r() < .45;
+      ctx.strokeStyle = light ? `rgba(255,255,240,${(.16 + r() * .26).toFixed(2)})` : `rgba(0,0,0,${(.18 + r() * .3).toFixed(2)})`;
+      ctx.lineWidth = .8 + r() * .9;
+      wrap(x, y, 12, (X, Y) => { ctx.beginPath(); ctx.moveTo(X, Y); ctx.quadraticCurveTo(X + Math.sin(a) * len * .3, Y - len * .6, X + Math.sin(a) * len, Y - Math.cos(a) * len); ctx.stroke(); });
+    }
+  }),
+  sand: () => txMake(192, 192, 31, (px, r, w, h) => {
+    txBlot(px, txNoise(w, h, 4, 4, 3, r), 150);
+    const wv = txNoise(w, h, 2, 2, 2, r);   // 바람이 만든 잔물결 (구불구불한 가로 줄)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] += Math.sin((y / h * 12 + wv[y * w + x] * 3) * Math.PI * 2) * 7;
+    txFine(px, r, 56);
+  }, (ctx, r, dot) => { for (let i = 0; i < 520; i++) dot(r() * 192, r() * 192, .5 + r() * .9, r() < .5 ? 'rgba(255,255,255,.45)' : 'rgba(0,0,0,.38)'); }),
+  stone: () => txMake(256, 256, 41, (px, r, w, h) => { txBlot(px, txNoise(w, h, 4, 4, 5, r), 250); txFine(px, r, 38); }, (ctx, r, dot) => {
+    for (let i = 0; i < 420; i++) { const x = r() * 256, y = r() * 256, s = .5 + r() * 1.5; dot(x + .6, y + .7, s, 'rgba(255,255,255,.22)'); dot(x, y, s, 'rgba(0,0,0,.42)'); }   // 현무암 같은 숨구멍
+    ctx.lineWidth = .8;
+    for (let i = 0; i < 7; i++) {   // 가는 금
+      let x = r() * 256, y = r() * 256; const pts = [[x, y]];
+      for (let k = 0; k < 9; k++) { x += (r() - .5) * 14; y += (r() - .3) * 10; pts.push([x, y]); }
+      ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); pts.forEach(([X, Y], k) => k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y)); ctx.stroke();
+    }
+  }),
+  wood: () => txMake(256, 256, 51, (px, r, w, h) => {
+    txBlot(px, txNoise(w, h, 2, 40, 3, r), 300);   // 가로로 흐르는 나뭇결
+    const row = Array.from({ length: h }, () => (r() - .5) * 18);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] += row[y];
+    txFine(px, r, 14);
+  }, (ctx, r) => {
+    for (let i = 0; i < 3; i++) {   // 옹이
+      const x = r() * 256, y = r() * 256, g = ctx.createRadialGradient(x, y, 0, x, y, 6 + r() * 4);
+      g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(.5, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 16, 6, 0, 0, 7); ctx.fill();
+    }
+  }),
+  plaster: () => txMake(256, 256, 61, (px, r, w, h) => { txBlot(px, txNoise(w, h, 3, 3, 5, r), 180); txFine(px, r, 22); }, (ctx, r, dot) => { for (let i = 0; i < 160; i++) dot(r() * 256, r() * 256, .5 + r() * .7, 'rgba(0,0,0,.2)'); }),
+  concrete: () => txMake(256, 256, 71, (px, r, w, h) => { txBlot(px, txNoise(w, h, 5, 5, 5, r), 240); txFine(px, r, 42); }, (ctx, r, dot) => {
+    for (let i = 0; i < 9; i++) {   // 물 얼룩
+      const x = r() * 256, y = r() * 256, s = 14 + r() * 30, g = ctx.createRadialGradient(x, y, 0, x, y, s);
+      g.addColorStop(0, 'rgba(0,0,0,.14)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - s, y - s, s * 2, s * 2);
+    }
+    for (let i = 0; i < 260; i++) dot(r() * 256, r() * 256, .4 + r() * .8, r() < .7 ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.3)');
+  }),
+  asphalt: () => txMake(128, 128, 81, (px, r, w, h) => { txBlot(px, txNoise(w, h, 3, 3, 3, r), 120); txFine(px, r, 70); }, (ctx, r, dot) => { for (let i = 0; i < 220; i++) dot(r() * 128, r() * 128, .4 + r() * .8, r() < .5 ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.4)'); }),
+  // 바다 물결: 가로로 길쭉한 반짝임과 골
+  sea: () => txMake(512, 128, 91, (px, r, w, h) => {
+    const n = txNoise(w, h, 5, 14, 3, r);
+    for (let i = 0; i < px.length; i++) { const g = Math.max(0, n[i] - .56) / .44; px[i] += (n[i] - .5) * 120 + g * g * 260; }
+  }),
+  // 물속 빛무늬: 잡음의 등고선을 따라 밝은 그물 모양
+  caustic: () => txMake(256, 256, 101, (px, r, w, h) => {
+    const a = txNoise(w, h, 3, 3, 2, r), b = txNoise(w, h, 4, 4, 2, r);
+    for (let i = 0; i < px.length; i++) {
+      const f = (a[i] * 5 + b[i] * 3) % 1, d = Math.min(f, 1 - f), line = Math.exp(-((d * 16) ** 2));
+      px[i] += line * 120 - 14;
+    }
+  }),
+};
+let txReady = false;
+function txInit() {   // 질감 그림을 처음 쓸 때 한 번만 만들어 :root의 CSS 변수로 둠
+  if (txReady) return; txReady = true;
+  const st = document.createElement('style');
+  st.textContent = ':root{' + Object.entries(TX_MAKERS).map(([k, f]) => `--tx-${k}:url(${f()});`).join('') + '}';
+  document.head.appendChild(st);
+}
+const TX_FADE = {   // 질감 층 가장자리를 부드럽게
+  top: 'linear-gradient(transparent, #000 14%)',
+  bottom: 'linear-gradient(#000 82%, transparent)',
+  both: 'linear-gradient(transparent, #000 16%, #000 72%, transparent)',
+};
+// 스테이지마다 어느 높이(y0~y1 %)·너비(x0~x1 %)에 어떤 재질을 얼마나(o) 입힐지, 빛은 바깥(지평선 hz)·실내(바닥 fy)·물속·굴 중 무엇인지
+function txSpec(s) {
+  const L = [], add = (k, y0, y1, size, o, x = {}) => L.push({ k, y0, y1, size, o, ...x });
+  const field = (k, hz, o) => { add(k, hz, 66, 64, o, { fade: 'both' }); add(k, 54, 100, 150, o, { fade: 'top' }); };   // 멀리는 잘게, 가까이는 굵게 (원근)
+  const room = (wall, wo, floor, fo, fy) => { add(wall, 0, fy, wall === 'wood' ? '300px 220px' : 230, wo); add(floor, fy, 100, floor === 'wood' ? '360px 200px' : 210, fo); return { kind: 'room', fy }; };
+  const out = hz => ({ kind: 'out', hz });
+  let light;
+  if (s === 0) { add('stone', 21, 100, 160, .45, { fade: 'top' }); add('grass', 21, 100, 110, .35, { fade: 'top' }); light = out(21); }
+  else if (s === 1 || s === SEONGSAN) {
+    const top = s === 1 ? 27 : 33;
+    add('sea', top, 61, '420px 105px', .5, { blend: 'overlay', fade: 'both', anim: 'drift', ts: 420, td: 70 });
+    add('sand', 59, 100, 150, .85, { fade: 'top' }); light = out(top);
+  }
+  else if (s === 2 || s === SEO) { field('grass', 25, .75); light = out(25); }
+  else if (isHalla(s)) { add('stone', 40, 100, 190, .6, { fade: 'top' }); add('grass', 40, 100, 120, .4, { fade: 'top' }); light = out(40); }
+  else if (s === JUNGMUN) { field('grass', 32, .7); light = out(32); }
+  else if (s === NAMWON) { field('grass', 33, .75); light = out(33); }
+  else if (s === SEOGWIPO) {
+    add('concrete', 4, 47, 170, .55, { x1: 58 }); add('grass', 30, 47, 80, .6, { x0: 58, fade: 'top' }); add('asphalt', 46, 60, 120, .55);
+    add('stone', 59, 100, 190, .65, { x1: 45 }); add('grass', 59, 100, 130, .75, { x0: 44 }); light = out(32);
+  }
+  else if (s === GDJ) { add('stone', 28, 100, 230, .45, { fade: 'top' }); light = out(28); }
+  else if (s === YARD) {
+    add('wood', 0, 63, '300px 220px', .6, { x1: 39 }); add('sand', 38, 63, 120, .5, { x0: 44 });
+    add('grass', 35, 63, 70, .55, { x0: 39, fade: 'top' }); add('grass', 59, 100, 150, .75, { fade: 'top' }); light = out(35);
+  }
+  else if (s === CABIN) light = S.cabinFrom === SEO ? room('wood', .7, 'wood', .7, 60) : S.cabinFrom === NAMWON ? room('stone', .55, 'wood', .7, 60) : room('plaster', .55, 'wood', .7, 60);
+  else if (s === BEDROOM || s === LOFT) light = room('plaster', .55, 'wood', .7, 60);
+  else if (s === SHOP) light = room('plaster', .55, 'stone', .5, 62);
+  else if (s === BAKERY) light = room('plaster', .5, 'stone', .45, 63);
+  else if (s === FLOWER) light = room('plaster', .5, 'stone', .4, 65);
+  else if (s === WARE) { room('concrete', .6, 'concrete', .7, 62); light = { kind: 'cave', fy: 62 }; }
+  else if (s === TUNNEL) { add('concrete', 0, 38, 200, .6); add('asphalt', 38, 100, 140, .7); light = { kind: 'cave', fy: 38 }; }
+  else if (s === SEA2) {
+    add('caustic', 0, 86, 260, .36, { blend: 'overlay', fade: 'bottom', anim: 'drift2', ts: 260, td: 28 });
+    add('caustic', 0, 86, 380, .22, { blend: 'overlay', fade: 'bottom', anim: 'drift', ts: 380, td: 45 });
+    add('sand', 80, 100, 140, .85, { fade: 'top' }); light = { kind: 'sea' };
+  }
+  else if (s === DEEP) { add('stone', 0, 100, 220, .55); light = { kind: 'cave' }; }
+  else light = out(30);
+  add('grain', 0, 100, 128, .35);   // 모든 곳: 사진 같은 고운 알갱이
+  return { L, light };
+}
+function txLayer(l) {
+  const box = [`top:${l.y0}%`, `bottom:${100 - l.y1}%`, `left:${l.x0 || 0}%`, `right:${100 - (l.x1 ?? 100)}%`, `opacity:${l.o}`];
+  if (l.blend) box.push(`mix-blend-mode:${l.blend}`);
+  if (l.fade) box.push(`-webkit-mask-image:${TX_FADE[l.fade]}`, `mask-image:${TX_FADE[l.fade]}`);
+  if (l.anim) box.push(`--ts:${l.ts}px`, `--td:${l.td}s`);
+  return `<div class="tx${l.anim ? ' ' + l.anim : ''}" style="${box.join(';')}"><i style="background-image:var(--tx-${l.k});background-size:${typeof l.size === 'number' ? l.size + 'px' : l.size}"></i></div>`;
+}
+function txLight(g) {
+  const lt = (pos, bg, extra = '') => `<div class="lt" style="${pos};background:${bg};${extra}"></div>`;
+  const vignette = a => lt('inset:0', `radial-gradient(ellipse 80% 78% at 50% 46%, transparent 52%, rgba(8,12,22,${a}))`);
+  if (g.kind === 'out') return [
+    lt(`top:${g.hz - 15}%;height:30%`, 'linear-gradient(transparent, rgba(236,243,252,.5) 52%, transparent)', 'opacity:calc(.35 + .65 * var(--day, 1))'),   // 지평선 쪽 공기: 먼 곳이 옅고 푸르스름하게
+    lt('inset:0', 'radial-gradient(ellipse 60% 85% at var(--sx, 50%) var(--sy, 8%), rgba(255,246,220,.95), rgba(255,232,186,.4) 30%, rgba(255,226,180,0) 65%)', 'mix-blend-mode:soft-light;opacity:var(--sun, 1)'),   // 해 쪽이 밝고 따뜻하게
+    lt(`top:${g.hz}%;bottom:0`, 'linear-gradient(transparent 35%, rgba(24,34,16,.2))'),   // 가까운 땅은 조금 짙게
+    vignette(.2),
+  ].join('');
+  if (g.kind === 'room') return [
+    lt(`top:0;height:${g.fy}%`, 'linear-gradient(rgba(52,34,16,.2), transparent 34%, transparent 82%, rgba(52,34,16,.12))'),   // 천장 쪽과 벽 밑동은 조금 어둡게
+    lt(`top:${g.fy}%;height:16%`, 'linear-gradient(rgba(40,26,12,.28), transparent)'),   // 벽과 바닥이 만나는 곳의 그늘
+    lt(`top:${g.fy}%;bottom:0`, 'radial-gradient(ellipse 65% 120% at 50% 0%, rgba(255,246,228,.75), transparent 70%)', 'mix-blend-mode:soft-light'),   // 바닥에 비친 방 불빛
+    vignette(.26),
+  ].join('');
+  if (g.kind === 'sea') return lt('inset:0', 'linear-gradient(rgba(225,248,255,.14), transparent 32%, rgba(0,24,58,.3))') + vignette(.28);   // 물속: 위는 밝고 깊을수록 어둡게
+  return (g.fy ? lt(`top:${g.fy}%;height:14%`, 'linear-gradient(rgba(0,0,0,.3), transparent)') : '') + vignette(.36);   // 굴·창고: 구석이 깊게 어두움
+}
+function artTexture(s) {
+  txInit();
+  const { L, light } = txSpec(s);
+  return `<div class="tx-wrap">${L.slice(0, -1).map(txLayer).join('')}${txLight(light)}${txLayer(L[L.length - 1])}</div>`;
+}
+
 /* ---------------- 장면 그리기 ---------------- */
 function renderStage() {
   const s = S.stage, st = STAGES[s];
@@ -4780,6 +4976,7 @@ function renderStage() {
     });
   }
 
+  scene.insertAdjacentHTML('beforeend', artTexture(s));   // 배경 질감과 빛 (그림·땅 위, 도로·사람·물건 아래)
   st.decor.forEach(([e, x, y]) => {
     const d = document.createElement('div'); d.className = 'decor'; d.textContent = e;
     d.style.left = x + '%'; d.style.top = y + '%'; scene.appendChild(d);
@@ -4904,6 +5101,7 @@ function paintSun(p, moon) {
   el.style.left = (8 + 84 * p) + '%';
   el.style.top = (75 - high * 50) + '%';
   el.classList.toggle('moon', moon);
+  scene.style.setProperty('--sx', (8 + 84 * p).toFixed(1) + '%'); scene.style.setProperty('--sy', ((75 - high * 50) * .28).toFixed(1) + '%');   // 햇빛 번짐(artTexture)의 자리
   el.style.setProperty('--low', low.toFixed(2));
   // 밤 어둠은 장면 맨 위에 덮이므로, 달이 높이 뜨면 그 둘레만 옅게 걷어 달빛이 번지게 함
   const k = moon && el.style.display !== 'none' && !inCabinRooms() ? clamp((high - .5) * 5, 0, 1) : 0, x = (8 + 84 * p).toFixed(1), y = ((75 - high * 50) * .28).toFixed(1);
@@ -4947,6 +5145,7 @@ function updateSky() {
     col = `rgb(${v.map((c, k) => Math.round(c * 0.25 + g[k] * 0.75)).join(',')})`;
   }
   els.sky.style.background = col;
+  const day = clamp(1 - dark * 2, 0, 1); scene.style.setProperty('--day', day.toFixed(2)); scene.style.setProperty('--sun', (els.sun.style.display === 'none' ? 0 : day).toFixed(2));   // 햇빛 번짐·지평선 공기의 세기 (밤·흐린 날은 약하게)
   scene.style.background = col;   // 산 뒤로 보이는 하늘
   // 오두막 창문: 바깥 하늘과 같은 색 + 바깥과 같은 밤 어둠 (창문 그림 안에서만). 오두막 안은 밤에도 어두워지지 않음
   scene.style.setProperty('--win-sky', col);
