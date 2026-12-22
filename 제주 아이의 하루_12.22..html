@@ -1509,7 +1509,9 @@ const MON_HIT = [20, 40];                 // X키 한 번에 줄어드는 몬스
 const MON_REACH = 70;                     // X키 공격이 닿는 거리(px)
 const MON_RANGE = 110;                    // 몬스터가 휴지 뭉치를 던지는 거리(px)
 const MON_DMG = 5;                        // 휴지 뭉치 한 번에 줄어드는 내 체력(%)
-const MON_FIRST = 1, MON_EVERY = 2;       // 가까워진 뒤 첫 공격까지, 그다음 공격까지(초)
+const MON_FIRST = 1, MON_EVERY = 2;       // 가까워진 뒤 첫 공격까지, 그다음 공격까지(초). 종류마다 every로 따로 정할 수 있음 (낙엽 4초)
+const MON_TOUCH = 34;                     // 닿아야 아픈 몬스터(찌그러진 캔): 닿았다고 보는 거리(px). 해파리와 같음
+function monEvery(m) { return MON_KINDS[m.kind].every || MON_EVERY; }
 const MON_FLY = 0.3;                      // 휴지 뭉치가 날아가는 시간(초)
 const MON_SVG = `<svg viewBox="0 0 48 44"><path d="M7 15 L13 6 L20 9 L27 3 L34 8 L42 10 L41 19 L46 27 L39 33 L37 41 L27 38 L19 42 L13 36 L4 34 L7 25 L2 20 Z"
   fill="#fbfaf5" stroke="#8f8b80" stroke-width="1.6" stroke-linejoin="round"/>
@@ -1548,8 +1550,8 @@ const MON_KINDS = {
   white: { svg: MON_WHITE_SVG, dmg: MON_DMG, chance: 0.5, coin: 1, exp: 1 },
   blue:  { svg: MON_BLUE_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 2, exp: 3 },
   green: { svg: MON_GREEN_SVG, dmg: MON_DMG * 4, chance: 0.25, coin: 5, exp: 5 },
-  can:   { svg: MON_CAN_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 3, exp: [2, 5], hp: 200, name: '캔', icon: '🥫' },   // 경험치는 2~5 중 무작위
-  leaf:  { svg: MON_LEAF_SVG, dmg: MON_DMG * 4 * 3, chance: 0, coin: 0, exp: 10, name: '낙엽', icon: '🍂', still: true },   // 초록 휴지의 3배로 아픔. 코인 없음, 움직이지 않음
+  can:   { svg: MON_CAN_SVG, dmg: MON_DMG * 2, chance: 0.5, coin: 3, exp: [2, 5], hp: 200, name: '캔', icon: '🥫', touch: true },   // 경험치는 2~5 중 무작위. 해파리처럼 닿았을 때만 아픔 (던지지 않음)
+  leaf:  { svg: MON_LEAF_SVG, dmg: MON_DMG * 4 * 3, chance: 0, coin: 0, exp: 10, name: '낙엽', icon: '🍂', still: true, every: 4 },   // 초록 휴지의 3배로 아픔. 코인 없음, 움직이지 않음. 4초마다 던짐 (너무 어려워서 2초 → 4초)
 };
 function monKinds(s) {   // 그 지역에 나오는 몬스터들
   if (s === SEO) return ['blue', 'blue', 'green'];
@@ -1662,6 +1664,16 @@ function monsterTick(dt) {
   for (const m of S.monsters) {
     if (m.hp <= 0) continue;
     if (!MON_KINDS[m.kind].still) moveMonster(m, dt);   // 낙엽은 제자리
+    if (MON_KINDS[m.kind].touch) {   // 찌그러진 캔: 해파리처럼 닿았을 때만 아픔 (멀리서 던지지 않음). 계속 닿아 있으면 다시 아프기까지 monEvery초
+      m.cd = Math.max(0, m.cd - dt);
+      if (m.cd <= 0 && monsterNear(m, MON_TOUCH)) {
+        m.cd = monEvery(m);
+        const { icon, name } = MON_KINDS[m.kind], dmg = Math.max(0, MON_KINDS[m.kind].dmg - monGuard());   // 장갑만큼 덜 아픔
+        damage(dmg, `${icon} ${name} 공격 -${dmg}%`);
+        if (!S.running || !isMonStage(S.stage)) return;   // 모래시계로 부활해 동네로 돌아갔으면 멈춤
+      }
+      continue;
+    }
     if (m.shot) {                                   // 날아가는 휴지 뭉치
       m.shot.t += dt;
       const p = Math.min(1, m.shot.t / MON_FLY);
@@ -1678,7 +1690,7 @@ function monsterTick(dt) {
     if (!monsterNear(m, MON_RANGE)) { m.cd = Math.max(m.cd, MON_FIRST); continue; }
     m.cd -= dt;
     if (m.cd <= 0) {
-      m.cd = MON_EVERY - MON_FLY;
+      m.cd = monEvery(m) - MON_FLY;
       const el = document.createElement('div'); el.className = 'mon-shot ' + m.kind;
       el.style.left = m.x + '%'; el.style.top = m.y + '%';
       scene.appendChild(el);
@@ -6160,7 +6172,8 @@ function dogamRow(d, en) {
   const base = jelly ? JELLY_DMG : k.dmg, guard = monGuard(), dmg = Math.max(0, base - guard);
   const hurt = `❤️ -${base}%` + (guard ? ` <small>(${t('장갑 덕분에', 'with gloves')} -${dmg}%)</small>` : '');
   const how = jelly ? t('닿으면 (멀리서는 공격하지 않음)', 'on touch (no ranged attack)')
-    : t(`가까이 있으면 ${MON_EVERY}초마다 던짐`, `throws every ${MON_EVERY}s when you're close`);
+    : k.touch ? t(`닿으면 아픔 · 계속 닿아 있으면 ${k.every || MON_EVERY}초마다 (멀리서는 던지지 않음)`, `on touch, every ${k.every || MON_EVERY}s while touching (no ranged attack)`)
+    : t(`가까이 있으면 ${k.every || MON_EVERY}초마다 던짐`, `throws every ${k.every || MON_EVERY}s when you're close`);
   const move = jelly ? t('아이 기본 속도의 50%로 쫓아옴', 'chases at 50% of your base speed')
     : k.still ? t('움직이지 않음', "doesn't move") : t('느리게 돌아다님', 'wanders slowly');
   const hp = jelly ? t('처치할 수 없어요 (공격해도 0%)', "can't be defeated (attacks do 0%)") : `${k.hp || 100}%`;
@@ -6544,7 +6557,7 @@ function announceWeather(title = '주의', parts = []) {   // parts: 날씨 안�
   else if (isCoast(S.stage)) parts.push('🚦 해안도로는 초록불일 때 횡단보도로만 건너요! (무단횡단 시 패배)');
   if (isCoast(S.stage) && S.diff !== 'practice' && !seaFree() && !S.bought.bike) parts.push('🏊 파란 바다에서는 헤엄쳐야 해서 속도가 1/4로 느려져요');
   if (S.stage === NAMWON) parts.push('🍊 주황색 열매 나무를 누르거나 가까이에서 Z(ㅋ) 키를 누르면 감귤을 딸 수 있어요');
-  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.` : S.stage === ORUM ? '🍂 가을 붉은오름에 <b style="display:inline;color:#b8431c">낙엽</b>이 쌓여 있어요! 움직이지는 않지만 초록 휴지보다 3배 아파요.' : '🧻 버려진 휴지조각이 돌아다녀요!') + (S.stage === ORUM ? ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 치워요' : ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요'));
+  if (isMonStage(S.stage) && S.monsters.some(m => m.hp > 0)) parts.push((S.stage === SEO ? `🧻 ${BLUE_NAME}과 ${GREEN_NAME}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.` : S.stage === JUNGMUN || S.stage === TUNNEL ? `🧻 ${GREEN_NAME}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배 아프고, 캔은 닿으면 2배 아파요.` : S.stage === ORUM ? '🍂 가을 붉은오름에 <b style="display:inline;color:#b8431c">낙엽</b>이 쌓여 있어요! 움직이지는 않지만 초록 휴지보다 3배 아파요.' : '🧻 버려진 휴지조각이 돌아다녀요!') + (S.stage === ORUM ? ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 치워요' : ' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 주워요'));
   if (parts.length) showBubble(title, parts.join('<br>'));
 }
 
@@ -7645,7 +7658,7 @@ const I18N_EN = [
   ['🏊 파란 바다에서는 헤엄쳐야 해서 속도가 1/4로 느려져요', '🏊 In the blue sea you have to swim, so you move at 1/4 speed'],
   ['🍊 주황색 열매 나무를 누르거나 가까이에서 Z(ㅋ) 키를 누르면 감귤을 딸 수 있어요', '🍊 Click a tree with orange fruit, or press Z(ㅋ) near it, to pick a Tangerine'],
   ['🧻 {0}과 {1}이 돌아다녀요! 파란색은 2배, 초록색은 4배 아파요.', '🧻 {0} and {1} are roaming! Blue hurts 2x, green hurts 4x.'],
-  ['🧻 {0}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배, 캔은 2배 아파요.', '🧻 {0} and 🥫 <b style="display:inline;color:#b03030">Crushed Cans</b> are roaming! Green hurts 4x, cans hurt 2x.'],
+  ['🧻 {0}과 🥫 <b style="display:inline;color:#b03030">찌그러진 캔</b>이 돌아다녀요! 초록색은 4배 아프고, 캔은 닿으면 2배 아파요.', '🧻 {0} and 🥫 <b style="display:inline;color:#b03030">Crushed Cans</b> are roaming! Green hurts 4x, and cans hurt 2x when they touch you.'],
   ['🍂 가을 붉은오름에 <b style="display:inline;color:#b8431c">낙엽</b>이 쌓여 있어요! 움직이지는 않지만 초록 휴지보다 3배 아파요.', '🍂 <b style="display:inline;color:#b8431c">Fallen Leaves</b> are piled up on Bulgeun Oreum in autumn! They don\'t move, but hurt 3x more than Green Tissue.'],
   ['🧻 버려진 휴지조각이 돌아다녀요!', '🧻 Thrown-away tissue scraps are roaming!'],
   [' 가까이 가서 X(ㅌ) 키나 공격 버튼으로 치워요', ' Get close and press X(ㅌ) or the attack button to clean them up'],
