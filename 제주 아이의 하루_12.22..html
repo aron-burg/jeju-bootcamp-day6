@@ -1742,7 +1742,7 @@ function attackMonster() {
   S.kills++; S.monKills[m.kind] = (S.monKills[m.kind] || 0) + 1;   // 몬스터 도감에 보이는 종류별 처치 횟수
   const kind = MON_KINDS[m.kind];
   const coin = rpg() && Math.random() < kind.chance ? kind.coin : 0;   // 키우기: 종류마다 정해진 확률로 코인
-  if (coin) { S.coins += coin; updateHud(); }
+  if (coin) { S.coins += coin; sfxCoin(); updateHud(); }
   const exp = gainExp(Array.isArray(kind.exp) ? Math.floor(rand(kind.exp[0], kind.exp[1] + 1)) : kind.exp);
   if (m.shot) { m.shot.el.remove(); m.shot = null; }
   const el = m.el; el.classList.add('dead'); setTimeout(() => el.remove(), 400);
@@ -1879,6 +1879,7 @@ function urchinTick() {
 }
 function stepUrchin() {
   const st = S.stage, dmg = Math.max(0, URCHIN_DMG - monGuard()), leg = Math.random() < LEG_CHANCE;   // 장갑만큼 덜 아픔 (다른 몬스터와 같음)
+  sfxOuch();   // 남자아이 목소리로 "아!"
   if (rpg()) {   // 키우기: 밟은 성게는 사라짐. 다시 생기는 날은 날짜(dayCount)로 기억
     S.urchinGone = S.urchinGone || {};
     S.urchinGone[st] = dayCount();
@@ -5598,7 +5599,7 @@ let lastV = -Infinity;   // V키를 마지막으로 누른 시각
 const CHEAT_COINS = 100, CHEAT_SCORE = 1000;
 const CHEAT_FOUL = 10;   // 모든 모드: 한 게임에 P키를 이만큼 누르면 반칙패 (모래시계로도 부활 못 함)
 function coinCheat() {   // P(ㅔ)키: 누를 때마다 코인 100개, 점수는 1,000점씩 깎임
-  S.coins += CHEAT_COINS; S.coinCheats = (S.coinCheats || 0) + 1;
+  S.coins += CHEAT_COINS; S.coinCheats = (S.coinCheats || 0) + 1; sfxCoin();
   updateHud();
   if (S.coinCheats >= CHEAT_FOUL) {
     showBubble('🚫 반칙패!', `P(ㅔ) 치트키를 ${CHEAT_FOUL}번 눌렀어요.`);
@@ -5829,7 +5830,7 @@ function collect(it) {
     if (it.el) it.el.remove();
     showBubble('🧥 등산복을 입었다! 이제 춥지 않아', '중산간·한라산 추위를 막아 줘요. (비바람은 못 막아요)');
   } else if (it.kind === 'coin') {
-    S.coins++;
+    S.coins++; sfxCoin();
     if (it.el) it.el.remove();
     showBubble(`${COIN_SVG} 코인을 주웠다!`, `모은 코인 ${S.coins}개`);
   } else if (it.kind === 'raincoat') {
@@ -6020,7 +6021,7 @@ function questDone() {   // 퀘스트 완료: 꽃을 내고 답례를 받음
   const choco = SHOP_ITEMS.find(g => g.id === 'choco'), give = Math.max(0, Math.min(QUEST.choco, choco.max - (S.food.choco || 0)));
   S.food.choco = (S.food.choco || 0) + give;
   let reward;
-  if (S.level >= LEVEL_MAX) { S.coins += QUEST.coins; reward = `${COIN_SVG} ${QUEST.coins}코인 (최고 레벨이라 경험치 대신)`; }
+  if (S.level >= LEVEL_MAX) { S.coins += QUEST.coins; sfxCoin(); reward = `${COIN_SVG} ${QUEST.coins}코인 (최고 레벨이라 경험치 대신)`; }
   else reward = gainExp(QUEST.exp).replace(/^<br>/, '');
   reward += `<br>${choco.icon} 녹차맛 초콜릿 ${give}개` + (give < QUEST.choco ? ` <small>(${choco.max}개까지만 가질 수 있어서)</small>` : '');
   updateHud();
@@ -6144,7 +6145,7 @@ function sell(g) {
   if (!S.running || S.stage !== SHOP || !S.bought[g.id] || !canSell(g)) return;
   const back = backOf(g);
   delete S.bought[g.id]; sellAsk = null;
-  S.coins += back;
+  S.coins += back; sfxCoin();
   if (!g.again) S.sold[g.id] = true;   // 다른 모드에서만 다시 사지 못하게 막음 (키우기는 canBuy에서 무시)
   renderShop(); updateHud();
   showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 팔았다!`, `${back}코인을 돌려받았어요. ${g.name}의 효과는 사라졌어요.`);
@@ -6152,7 +6153,7 @@ function sell(g) {
 function sellFood(g) {   // 음식·버스 카드를 1개씩 팖
   if (!S.running || S.stage !== SHOP || !foodCount(g) || !canSell(g)) return;
   const back = backOf(g);
-  S.food[g.id]--; S.coins += back; sellAsk = null;
+  S.food[g.id]--; S.coins += back; sfxCoin(); sellAsk = null;
   renderShop(); updateHud();
   showBubble(`${g.icon} ${g.name}${endsWithBatchim(g.name) ? "을" : "를"} 팔았다!`, `${back}코인을 받았어요. 가방에 ${foodCount(g)}${g.unit} 남았어요.`);
 }
@@ -7110,10 +7111,172 @@ $('#splash img').decode().catch(() => {}).then(() => {   // 이미지가 준비�
   }, SPLASH_IN + SPLASH_MS);
 });
 
+/* ---------------- 효과음: 소리 파일 없이 Web Audio로 그 자리에서 만들어 냄 (HTML 파일만 열어도 들림) ----------------
+   코인 얻기(5초에 한 번만) · 성게 밟기(남자아이 목소리 "아!") · 바다 수영(물 가르는 소리) · 비(비 오는 지역에서만, 그치면 바로 멈춤)
+   모두 실제 시간으로 재생하므로 키우기 2배속이어도 빨라지지 않음 */
+const SFX = { ctx: null, out: null, noise: null, coinAt: -1e9, swimAt: 0, rain: null, rainBuf: null };
+const SFX_COIN_GAP = 5000;   // 코인 소리: 한 번 난 뒤 5초 안에 또 얻으면 소리 없음 (ms, 실제 시간)
+const SFX_SWIM_GAP = 600;    // 수영: 팔을 한 번 저을 때마다 (수영 그림의 팔 젓기 0.6초와 같음, ms)
+const SFX_RAIN_VOL = 0.18;   // 비: 너무 크지 않고 부드럽게 (코인·수영 소리보다 작게)
+function sfxCtx() {   // 첫 터치·클릭·키 입력 때 만들고, 브라우저가 멈춰 두었으면 다시 켬 (브라우저는 사용자가 누르기 전에는 소리를 막음)
+  if (!SFX.ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    const ctx = new AC(), comp = ctx.createDynamicsCompressor(), out = ctx.createGain();
+    out.gain.value = 0.8; out.connect(comp); comp.connect(ctx.destination);   // 여러 소리가 겹쳐도 찢어지지 않게 압축기를 거침 (큰 소리만 살짝 누름)
+    comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .25;
+    SFX.ctx = ctx; SFX.out = out;
+  }
+  if (SFX.ctx.state === 'suspended' && !document.hidden) SFX.ctx.resume().catch(() => {});
+  return SFX.ctx;
+}
+['pointerdown', 'touchend', 'keydown'].forEach(t => window.addEventListener(t, sfxCtx, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {   // 다른 탭으로 가면 빗소리도 멈추고, 돌아오면 다시
+  if (!SFX.ctx) return;
+  if (document.hidden) SFX.ctx.suspend().catch(() => {}); else SFX.ctx.resume().catch(() => {});
+});
+function sfxReady() { return SFX.ctx && SFX.ctx.state === 'running' ? SFX.ctx : null; }
+function sfxNoise() {   // 1초짜리 흰 소음 (물·코인 소리에 씀)
+  if (SFX.noise && SFX.noise.sampleRate === SFX.ctx.sampleRate) return SFX.noise;
+  const c = SFX.ctx, b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return SFX.noise = b;
+}
+// 소리 조각 1: 소음을 필터에 통과시키고 필터 주파수를 f0 → f1로 옮기며 크기를 올렸다 내림
+function sfxNoiseHit(t, { type = 'bandpass', f0, f1 = f0, q = 1, dur, vol, attack = .01 }) {
+  const c = SFX.ctx, src = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = sfxNoise(); src.loop = true;
+  flt.type = type; flt.Q.value = q;
+  flt.frequency.setValueAtTime(f0, t); flt.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(flt); flt.connect(g); g.connect(SFX.out);
+  src.start(t, Math.random() * .5); src.stop(t + dur + .05);
+}
+// 소리 조각 2: 음 하나 (f0 → f1로 미끄러짐)
+function sfxTone(t, { type = 'sine', f0, f1 = f0, dur, vol, attack = .005 }) {
+  const c = SFX.ctx, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(SFX.out); o.start(t); o.stop(t + dur + .05);
+}
+function sfxBell(t, f, dur, vol) {   // 맑은 쇳소리: 배음을 조금씩 어긋나게 겹치고, 높은 배음일수록 빨리 사라짐
+  [[1, 1], [2.01, .42], [3.03, .2], [4.17, .1]].forEach(([r, a]) => sfxTone(t, { f0: f * r, dur: dur / (r * .6 + .4), vol: vol * a, attack: .003 }));
+}
+function sfxCoinAt(t) {   // 돈 들어오는 소리: 철컥(돈통) + 짤랑짤랑
+  sfxNoiseHit(t, { f0: 2600, f1: 1700, q: 1.4, dur: .06, vol: .22, attack: .002 });
+  sfxTone(t, { type: 'triangle', f0: 220, f1: 140, dur: .07, vol: .22 });
+  sfxBell(t + .06, 1318.5, .55, .2);   // 짤 (미)
+  sfxBell(t + .15, 1975.5, .8, .18);   // 랑 (시)
+  sfxBell(t + .24, 2637, .6, .07);     // 반짝
+}
+function sfxCoin() {   // 코인을 얻을 때마다 부르지만, 소리는 5초에 한 번만 (여러 개를 한꺼번에 얻어도)
+  const c = sfxReady(), now = performance.now();
+  if (!c || now - SFX.coinAt < SFX_COIN_GAP) return;
+  SFX.coinAt = now;
+  sfxCoinAt(c.currentTime + .01);
+}
+// 남자아이의 짧은 "아!": 목소리 떨림(톱니파 2개)을 어린이 '아' 입 모양의 공명(포먼트) 4개로 걸러 만듦. 놀라서 높게 올라갔다가 내려옴
+function sfxOuchAt(t) {
+  const c = SFX.ctx, dur = .48;
+  const src = c.createGain(), soft = c.createBiquadFilter(), env = c.createGain();
+  soft.type = 'lowpass'; soft.frequency.value = 5200;
+  src.connect(soft);
+  const pitch = [[.05, 470], [.17, 430], [dur, 300]];   // 시작 390Hz → 470 → 300 (남자아이 목소리 높이)
+  const oscs = [-5, 5].map(cents => {
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents;
+    o.frequency.setValueAtTime(390, t); pitch.forEach(([d, f]) => o.frequency.linearRampToValueAtTime(f, t + d));
+    o.connect(src); return o;
+  });
+  const vib = c.createOscillator(), vibG = c.createGain();   // 목소리의 작은 떨림
+  vib.frequency.value = 6.5; vibG.gain.value = 7; vib.connect(vibG); oscs.forEach(o => vibG.connect(o.frequency));
+  [[1050, 8, 1], [1650, 11, .5], [3300, 16, .22], [4300, 18, .1]].forEach(([f, q, a]) => {   // 어린이 '아'의 공명 F1~F4. 끝에서 입이 닫히며 조금 내려감
+    const bp = c.createBiquadFilter(), g = c.createGain();
+    bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(f, t); bp.frequency.setValueAtTime(f, t + dur - .14); bp.frequency.linearRampToValueAtTime(f * .82, t + dur);
+    g.gain.value = a * 4;
+    soft.connect(bp); bp.connect(g); g.connect(env);
+  });
+  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(.28, t + .03); env.gain.setValueAtTime(.28, t + .2); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(SFX.out);
+  sfxNoiseHit(t, { f0: 1500, q: .8, dur: .1, vol: .03, attack: .01 });   // 첫소리의 숨
+  [...oscs, vib].forEach(o => { o.start(t); o.stop(t + dur + .05); });
+}
+function sfxOuch() { const c = sfxReady(); if (c) sfxOuchAt(c.currentTime + .01); }
+// 수영: 물 위에서는 팔이 물을 가르는 쏴아 + 튀는 물방울 + 철벅, 물속(해녀와의 대화·심해 협곡)에서는 먹먹한 휘익 + 공기 방울
+function sfxSplashAt(t, under) {
+  const k = .85 + Math.random() * .3;   // 매번 조금씩 다르게
+  if (!under) {
+    sfxNoiseHit(t, { f0: 700 * k, f1: 2600 * k, q: .9, dur: .22, vol: .5, attack: .012 });
+    sfxNoiseHit(t + .04, { type: 'highpass', f0: 4500, f1: 3000, q: .5, dur: .14, vol: .14, attack: .005 });
+    sfxTone(t + .02, { f0: 260 * k, f1: 120, dur: .09, vol: .16 });
+  } else {
+    sfxNoiseHit(t, { type: 'lowpass', f0: 300, f1: 900 * k, q: .7, dur: .35, vol: .32, attack: .06 });
+    sfxTone(t + .1, { f0: 420 * k, f1: 900 * k, dur: .07, vol: .1 });
+    sfxTone(t + .2, { f0: 520 * k, f1: 1100 * k, dur: .06, vol: .08 });
+  }
+}
+// 빗소리 3초: 분홍 소음(쏴아) + 드문드문 톡톡 떨어지는 빗방울. 끝을 처음과 겹쳐 섞어서 되풀이해도 이음매가 들리지 않음
+function sfxRainBuffer() {
+  const c = SFX.ctx, sr = c.sampleRate, n = Math.floor(sr * 3), x = Math.floor(sr * .1), b = c.createBuffer(2, n, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const g = new Float32Array(n + x);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < g.length; i++) {   // 분홍 소음 (Paul Kellet 근사)
+      const w = Math.random() * 2 - 1;
+      b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913;
+      g[i] = (b0 + b1 + b2 + w * .1848) * .05;
+    }
+    for (let k = 0; k < 3 * 60; k++) {   // 빗방울: 1초에 60개쯤, 아주 짧게 울리고 사라짐
+      const at = Math.floor(Math.random() * g.length), f = 1800 + Math.random() * 3500, a = .03 + Math.random() * .08, len = Math.floor(sr * (.006 + Math.random() * .012));
+      for (let j = 0; j < len && at + j < g.length; j++) g[at + j] += Math.sin(2 * Math.PI * f * j / sr) * a * Math.exp(-4 * j / len);
+    }
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < n; i++) d[i] = g[i];
+    for (let j = 0; j < x; j++) { const w = j / x; d[j] = g[j] * w + g[n + j] * (1 - w); }
+    let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+    for (let i = 0; i < n; i++) d[i] *= .9 / peak;
+  }
+  return b;
+}
+function sfxRain(on) {   // 켜면 0.8초 동안 부드럽게 커지고, 끄면 0.12초 만에 바로 멈춤
+  if (!!SFX.rain === on) return;
+  if (on) {
+    const c = sfxReady();
+    if (!c) return;
+    if (!SFX.rainBuf || SFX.rainBuf.sampleRate !== c.sampleRate) SFX.rainBuf = sfxRainBuffer();
+    const src = c.createBufferSource(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = SFX.rainBuf; src.loop = true;
+    hp.type = 'highpass'; hp.frequency.value = 300; lp.type = 'lowpass'; lp.frequency.value = 6000;
+    g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(SFX_RAIN_VOL, c.currentTime + .8);
+    src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(SFX.out);
+    src.start(c.currentTime, Math.random() * 3);
+    SFX.rain = { src, g };
+  } else {
+    const { src, g } = SFX.rain, now = SFX.ctx.currentTime;
+    SFX.rain = null;
+    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + .12);
+    src.stop(now + .15);
+  }
+}
+// 게임 루프에서 매 화면마다 부름 (멈춤·2배속과 상관없이 실제 시간으로)
+function sfxTick() {
+  const c = sfxReady();
+  sfxRain(!!c && S.running && raining(S.stage) && !snowing());   // 지금 있는 지역에 비가 올 때만 (눈보라는 빗소리 없음). 그치거나 지역을 옮기면 바로 멈춤
+  if (!c || !S.running || S.paused || !els.ch) return;
+  const under = S.stage === SEA2 || S.stage === DEEP;
+  if (!(under || inSea(S.char.x, S.char.y)) || !els.ch.classList.contains('walk')) { SFX.swimAt = 0; return; }   // 헤엄쳐 움직일 때만
+  const now = performance.now();
+  if (now - SFX.swimAt < SFX_SWIM_GAP) return;
+  SFX.swimAt = now;
+  sfxSplashAt(c.currentTime + .01, under);
+}
+
 /* ---------------- 게임 루프 ---------------- */
 let last = performance.now();
 function loop(t) {
   const dt = Math.min(0.1, (t - last) / 1000) * timeScale(); last = t;   // 키우기 2배속: 게임 안의 모든 시간이 2배로 흐름
+  sfxTick();   // 효과음(빗소리·수영)은 실제 시간으로: 2배속이어도 빨라지지 않음
   if (S.running && !S.paused) {
     if (rpg()) { S.clock += dt; warmTick(dt); yumTick(dt); } else S.remaining -= dt;
     S.stay += dt;
