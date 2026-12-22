@@ -24,6 +24,20 @@
   /* 첫 화면 / 동 선택 */
   .title-wrap { text-align:center; padding:32px 12px; }
   .title-wrap h1 { font-size:clamp(30px,6vw,46px); margin:.2em 0; }
+  /* 타이틀 화면: 희미하게 날리는 벚꽃잎. 글과 버튼 뒤에서 날리고, 누르기를 가로막지 않음 */
+  .title-wrap { position:relative; z-index:1; }
+  .petals { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .petal { position:absolute; top:-4%; width:var(--s); height:calc(var(--s) * .78); background:linear-gradient(135deg,#ffd9e4,#ef8fae); border-radius:100% 10% 100% 10%;
+           box-shadow:0 0 2px rgba(245,169,192,.5); opacity:0; animation:petalFall var(--d) linear var(--delay) infinite; will-change:transform,opacity; }
+  @keyframes petalFall {
+    0% { opacity:0; transform:translate3d(0,0,0) rotate(0deg); }
+    10% { opacity:var(--o); }
+    35% { transform:translate3d(var(--dx),36vh,0) rotate(140deg); }
+    65% { transform:translate3d(calc(var(--dx) * -.5),70vh,0) rotate(280deg); }
+    90% { opacity:var(--o); }
+    100% { opacity:0; transform:translate3d(calc(var(--dx) * .3),108vh,0) rotate(400deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .petals { display:none; } }   /* 움직임 줄이기를 켠 사람에게는 날리지 않음 */
   .subtitle { color:var(--muted); margin-bottom:26px; }
   .choices { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; }
   .choice { width:220px; padding:18px; border-radius:18px; font-size:19px; font-weight:700; }
@@ -564,7 +578,7 @@
         • 🍁 <b>K(ㅏ)</b> · 키우기: 바로 가을 1일째 낮이 돼요. 되돌릴 수 없어요.
       </div>
       <button class="howto-btn" id="langBtn" data-noi18n>🌐 영어로 번역(ENG)</button>
-      <button class="howto-btn" id="musicBtn" data-noi18n>🔇 음악 끄기</button>
+      <button class="howto-btn" id="musicBtn" data-noi18n>🎵 음악 듣기</button>
     </div>
   </section>
 
@@ -626,7 +640,7 @@
   </section>
 </div>
 
-<footer>개발 일자 : 26.12.21. | 개발자 : 애런부르크 코니핀(김민창)</footer>
+<footer>개발 일자 : 26.12.22. | 개발자 : 애런부르크 코니핀(김민창)</footer>
 
 <!-- 여행 기억 (키우기 저장): 타이틀의 '이어서 하기' -->
 <div class="modal-bg" id="memoryModal">
@@ -635,7 +649,7 @@
     <h2>여행 기억</h2>
     <div class="stats" id="memoryInfo"></div>
     <div class="modal-actions">
-      <button class="btn-primary" id="memoryLoad">▶️ 이어서 하기</button>
+      <button class="btn-primary" id="memoryLoad">▶️ 이어서 하기(Space)</button>
       <button id="memoryDel">🗑️ 삭제하기</button>
       <button id="memoryClose">닫기(Esc)</button>
     </div>
@@ -5037,9 +5051,9 @@ document.addEventListener('keydown', e => {
     if (['Tab', 'Enter', ' ', 'Escape'].includes(e.key) || isAlt(e)) e.preventDefault();
     return;
   }
-  if (e.code === 'Space' && !combo) {   // 스페이스 바: 열린 창의 '(Space)' 버튼 누르기 (2배속 켜기 · 끝내기 · 빵집 사기 · 한번 더 도전)
+  if (e.code === 'Space' && !combo) {   // 스페이스 바: 열린 창의 '(Space)' 버튼 누르기 (2배속 켜기 · 끝내기 · 빵집 사기 · 한번 더 도전 · 여행 기억 이어서 하기)
     const open = id => $('#' + id).classList.contains('show');
-    const btn = open('endModal') ? $('#retryBtn') : open('quitModal') ? $('#endBtn') : open('fastModal') ? $('#fastYes') : open('bakeryModal') ? $('#bakeryBuy') : null;
+    const btn = open('endModal') ? $('#retryBtn') : open('quitModal') ? $('#endBtn') : open('fastModal') ? $('#fastYes') : open('bakeryModal') ? $('#bakeryBuy') : open('memoryModal') ? $('#memoryLoad') : null;
     if (btn) {
       e.preventDefault();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 초점이 있던 다른 버튼이 함께 눌리지 않게
@@ -5733,7 +5747,7 @@ function liveClock() { const s = Math.floor(S.clock); if (s !== clockDrawn) { cl
 function keyClockOpen() { return $('#clockModal').classList.contains('show') && $('#clockModal').classList.contains('by-key'); }
 function toggleClock() {
   const open = id => $('#' + id).classList.contains('show');
-  if (!rpg() || !S.running) return;
+  if (!rpg() || !S.running || open('bagModal')) return;   // 가방을 연 동안에는 T(ㅅ)를 쓸 수 없음
   if (open('clockModal')) {
     closeModal('clockModal');
     if (!open('bagModal')) S.paused = false;   // 가방 위에 열었으면 가방으로 돌아감
@@ -7174,6 +7188,12 @@ const I18N_EN = [
   ['⏩ 2배속', '⏩ 2x speed'],
   ['게임 안의 시간을 2배로 빨리 감기', 'Fast-forward game time at 2x'],
   ['2배속으로 빨리 감을까요?', 'Fast-forward at 2x speed?'],
+  ['⚠️ 게임 안의 시간이 2배로 빨리 흘러요.', '⚠️ Time in the game flows twice as fast.'],
+  ['🌗 밤낮이 2배 빨리 바뀌고, 🌸 계절도 2배 빨리 지나가요.', '🌗 Day and night change twice as fast, and 🌸 the seasons pass twice as fast too.'],
+  ['☁️ 구름 · 👾 몬스터(움직임·공격) · 🧒 캐릭터도 2배 빨라져요.', '☁️ Clouds, 👾 monsters (movement and attacks) and 🧒 your character also move twice as fast.'],
+  ['💔 비바람·추위·어둠처럼 체력이 줄어드는 일도 2배 자주 일어나요.', '💔 Things that drain HP, like storms, cold and darkness, happen twice as often.'],
+  ['💾 2배속인 동안에는 저장할 수 없어요.', '💾 You can\'t save while 2x speed is on.'],
+  ['2배속 버튼을 다시 누르면 바로 원래 속도로 돌아와요', 'Press the 2x button again to go straight back to normal speed'],
   ['⚠️ 게임 안의 시간이 2배로 빨리 흘러요.<br>🌗 밤낮이 2배 빨리 바뀌고, 🌸 계절도 2배 빨리 지나가요.<br>☁️ 구름 · 👾 몬스터(움직임·공격) · 🧒 캐릭터도 2배 빨라져요.<br>💔 비바람·추위·어둠처럼 체력이 줄어드는 일도 2배 자주 일어나요.<br>💾 2배속인 동안에는 저장할 수 없어요.<br><small>2배속 버튼을 다시 누르면 바로 원래 속도로 돌아와요</small>', '⚠️ Game time will run twice as fast.<br>🌗 Day and night change 2x faster, and 🌸 seasons pass 2x faster too.<br>☁️ Clouds · 👾 monsters (moving and attacking) · 🧒 your character also go 2x faster.<br>💔 Things that lower your HP, like storms, cold and darkness, happen 2x as often.<br>💾 You can\'t save while 2x speed is on.<br><small>Press the 2x button again to go straight back to normal speed</small>'],
   ['2배속 켜기', 'Turn on 2x'],
   ['⏩ 2배속 중에는 저장할 수 없어요', '⏩ You can\'t save at 2x speed'],
@@ -7401,7 +7421,7 @@ const I18N_EN = [
   ['지도', 'Map'],
   ['🚪 관광 끝내기', '🚪 End Tour'],
   ['🧻 공격 (X)', '🧻 Attack (X)'],
-  ['개발 일자 : 26.12.21. | 개발자 : 애런부르크 코니핀(김민창)', 'Developed: 26.12.21. | Developer: Aaronburg Conipin (Kim Min-chang)'],
+  ['개발 일자 : 26.12.22. | 개발자 : 애런부르크 코니핀(김민창)', 'Developed: 26.12.22. | Developer: Aaronburg Conipin (Kim Min-chang)'],
   ['정말 관광을 끝낼까요?', 'Do you really want to end the tour?'],
   ['계속 관광하기(Esc)', 'Keep touring (Esc)'],
   ['🗺️ 관광안내지도', '🗺️ Tourist Map'],
@@ -7584,33 +7604,58 @@ function setLang(lang) {
 }
 $('#langBtn').onclick = () => setLang(I18N.lang === 'en' ? 'ko' : 'en');
 
+/* ---------------- 타이틀 화면의 벚꽃잎: 16장이 희미하게(투명도 0.3~0.5) 천천히 흩날림 ---------------- */
+(function makePetals() {
+  const box = document.createElement('div'), r = k => Math.random() * k;
+  box.className = 'petals';
+  box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 16; i++) {
+    const p = document.createElement('span');
+    p.className = 'petal';
+    p.style.left = r(100).toFixed(1) + '%';
+    p.style.setProperty('--s', (8 + r(8)).toFixed(1) + 'px');          // 꽃잎 크기
+    p.style.setProperty('--d', (12 + r(10)).toFixed(1) + 's');         // 한 번 떨어지는 데 걸리는 시간
+    p.style.setProperty('--delay', (-r(22)).toFixed(1) + 's');         // 처음부터 여기저기 날리고 있게
+    p.style.setProperty('--dx', (r(160) - 80).toFixed(0) + 'px');      // 옆으로 흔들리는 폭
+    p.style.setProperty('--o', (0.3 + r(0.2)).toFixed(2));             // 희미함
+    box.appendChild(p);
+  }
+  $('#titleScreen').prepend(box);   // 타이틀 화면이 숨으면 함께 숨고 멈춤
+})();
+
 /* ---------------- 타이틀 음악: 개발자의 자작곡 'conipinia' ---------------- */
 // 페이지를 처음 열었을 때 한 번만, 작은 음량으로 재생 (반복 없음). 새로고침하면 다시 나오지만, '한번 더 도전'으로 타이틀에 돌아와도 다시 나오지 않음
-// 브라우저가 소리 자동 재생을 막으면, 처음 화면을 누르거나 키를 누를 때 재생함
+// 브라우저(크롬·사파리·엣지)는 사용자가 페이지를 한 번도 누르지 않았으면 소리 자동 재생을 막음. 그때는 처음 누르거나(마우스·터치) 키를 누르는 순간 재생함
+// 터치에서는 pointerdown이 '사용자 동작'으로 인정되지 않아서 pointerup·touchend·click도 함께 기다림
 const TITLE_MUSIC = new Audio('conipinia%20(2-2).m4a');
 TITLE_MUSIC.volume = 0.3;
 TITLE_MUSIC.preload = 'auto';
 let titleMusicStarted = false, titleMusicOff = false, titleMusicEnded = false;   // 재생을 시작했는지, 음악 끄기를 눌렀는지, 곡이 끝났는지
-const MUSIC_EVENTS = ['pointerdown', 'keydown', 'touchstart'];
+const MUSIC_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 function stopWaitingMusic() { MUSIC_EVENTS.forEach(t => removeEventListener(t, playTitleMusic, true)); }
-function playTitleMusic(e) {
-  if (titleMusicStarted || titleMusicOff) return;
-  if (e && e.target && e.target.closest && e.target.closest('#musicBtn')) return;   // 음악 끄기 버튼을 누른 것으로는 재생하지 않음
-  TITLE_MUSIC.play().then(() => { titleMusicStarted = true; stopWaitingMusic(); musicLabel(); }).catch(() => {});   // 막혔으면 다음 누름을 기다림
+function startTitleMusic() {
+  return TITLE_MUSIC.play().then(() => { titleMusicStarted = true; titleMusicOff = false; stopWaitingMusic(); musicLabel(); }, () => { musicLabel(); });   // 막혔으면 다음 누름을 기다림
 }
-// 타이틀의 음악 버튼: 나오는 중(또는 재생을 기다리는 중)이면 '음악 끄기', 끈 뒤에는 '음악 켜기'(끈 곳부터 이어서). 곡이 끝나면 버튼을 숨김
+function playTitleMusic(e) {
+  if (titleMusicStarted || titleMusicOff || titleMusicEnded) return;
+  if (e && e.target && e.target.closest && e.target.closest('#musicBtn')) return;   // 음악 버튼은 버튼이 직접 처리함
+  startTitleMusic();
+}
+// 타이틀의 음악 버튼: 재생을 기다리는 중이면 '음악 듣기', 나오는 중이면 '음악 끄기', 끈 뒤에는 '음악 켜기'(끈 곳부터 이어서). 곡이 끝나면 버튼을 숨김
 function musicLabel() {
-  const b = $('#musicBtn'), en = I18N.lang === 'en';
+  const b = $('#musicBtn'), en = I18N.lang === 'en', playing = titleMusicStarted && !TITLE_MUSIC.paused;
   b.hidden = titleMusicEnded;
-  b.textContent = titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기') : (en ? '🔇 Music Off' : '🔇 음악 끄기');
+  b.textContent = playing ? (en ? '🔇 Music Off' : '🔇 음악 끄기')
+    : titleMusicOff ? (en ? '🔊 Music On' : '🔊 음악 켜기')
+    : (en ? '🎵 Play Music' : '🎵 음악 듣기');
 }
 $('#musicBtn').onclick = () => {
-  if (!titleMusicOff) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); }
-  else { titleMusicOff = false; TITLE_MUSIC.play().then(() => { titleMusicStarted = true; }).catch(() => {}); }
-  musicLabel();
+  if (titleMusicStarted && !TITLE_MUSIC.paused) { titleMusicOff = true; TITLE_MUSIC.pause(); stopWaitingMusic(); musicLabel(); }
+  else startTitleMusic();
 };
 TITLE_MUSIC.addEventListener('ended', () => { titleMusicEnded = true; musicLabel(); });
 MUSIC_EVENTS.forEach(t => addEventListener(t, playTitleMusic, true));
+musicLabel();
 playTitleMusic();
 </script>
 </body>
