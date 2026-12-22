@@ -7176,40 +7176,43 @@ function sfxCoin() {   // 코인을 얻을 때마다 부르지만, 소리는 5�
   SFX.coinAt = now;
   sfxCoinAt(c.currentTime + .01);
 }
-// 남자아이의 짧은 "아!": 목소리 떨림(톱니파 2개)을 어린이 '아' 입 모양의 공명(포먼트) 4개로 걸러 만듦. 놀라서 높게 올라갔다가 내려옴
+// 남자아이의 짧은 "아!": 목소리 떨림(톱니파 2개)을 '아' 입 모양의 공명(포먼트) 4개로 걸러 만듦. 낮은 음으로 짧게 "앗" 하듯이
 function sfxOuchAt(t) {
-  const c = SFX.ctx, dur = .48;
+  const c = SFX.ctx, dur = .3;
   const src = c.createGain(), soft = c.createBiquadFilter(), env = c.createGain();
-  soft.type = 'lowpass'; soft.frequency.value = 5200;
+  soft.type = 'lowpass'; soft.frequency.value = 4500;
   src.connect(soft);
-  const pitch = [[.05, 470], [.17, 430], [dur, 300]];   // 시작 390Hz → 470 → 300 (남자아이 목소리 높이)
+  const pitch = [[.04, 320], [.1, 295], [dur, 215]];   // 시작 270Hz → 320 → 215 (전보다 낮은 남자아이 목소리)
   const oscs = [-5, 5].map(cents => {
     const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents;
-    o.frequency.setValueAtTime(390, t); pitch.forEach(([d, f]) => o.frequency.linearRampToValueAtTime(f, t + d));
+    o.frequency.setValueAtTime(270, t); pitch.forEach(([d, f]) => o.frequency.linearRampToValueAtTime(f, t + d));
     o.connect(src); return o;
   });
   const vib = c.createOscillator(), vibG = c.createGain();   // 목소리의 작은 떨림
-  vib.frequency.value = 6.5; vibG.gain.value = 7; vib.connect(vibG); oscs.forEach(o => vibG.connect(o.frequency));
-  [[1050, 8, 1], [1650, 11, .5], [3300, 16, .22], [4300, 18, .1]].forEach(([f, q, a]) => {   // 어린이 '아'의 공명 F1~F4. 끝에서 입이 닫히며 조금 내려감
+  vib.frequency.value = 6.5; vibG.gain.value = 4; vib.connect(vibG); oscs.forEach(o => vibG.connect(o.frequency));
+  [[900, 8, 1], [1450, 11, .5], [2900, 16, .2], [3900, 18, .08]].forEach(([f, q, a]) => {   // '아'의 공명 F1~F4 (낮은 목소리에 맞게 조금 낮춤). 끝에서 입이 닫히며 조금 내려감
     const bp = c.createBiquadFilter(), g = c.createGain();
     bp.type = 'bandpass'; bp.Q.value = q;
-    bp.frequency.setValueAtTime(f, t); bp.frequency.setValueAtTime(f, t + dur - .14); bp.frequency.linearRampToValueAtTime(f * .82, t + dur);
+    bp.frequency.setValueAtTime(f, t); bp.frequency.setValueAtTime(f, t + dur - .1); bp.frequency.linearRampToValueAtTime(f * .82, t + dur);
     g.gain.value = a * 4;
     soft.connect(bp); bp.connect(g); g.connect(env);
   });
-  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(.28, t + .03); env.gain.setValueAtTime(.28, t + .2); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(.24, t + .02); env.gain.setValueAtTime(.24, t + .11); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   env.connect(SFX.out);
-  sfxNoiseHit(t, { f0: 1500, q: .8, dur: .1, vol: .03, attack: .01 });   // 첫소리의 숨
+  sfxNoiseHit(t, { f0: 1200, q: .8, dur: .07, vol: .03, attack: .01 });   // 첫소리의 숨
   [...oscs, vib].forEach(o => { o.start(t); o.stop(t + dur + .05); });
 }
 function sfxOuch() { const c = sfxReady(); if (c) sfxOuchAt(c.currentTime + .01); }
-// 수영: 물 위에서는 팔이 물을 가르는 쏴아 + 튀는 물방울 + 철벅, 물속(해녀와의 대화·심해 협곡)에서는 먹먹한 휘익 + 공기 방울
+// 수영: 물 위에서는 길고 부드러운 첨벙 (첨: 물을 치는 소리 → 벙: 물이 둥글게 출렁이는 소리 → 물방울 톡), 물속(해녀와의 대화·심해 협곡)에서는 먹먹한 휘익 + 공기 방울
 function sfxSplashAt(t, under) {
-  const k = .85 + Math.random() * .3;   // 매번 조금씩 다르게
+  SFX.swimN = (SFX.swimN || 0) + 1;
+  const k = (SFX.swimN % 2 ? .92 : 1.08) * (.95 + Math.random() * .1);   // 왼팔·오른팔이 번갈아 조금 다른 높이로 (첨벙첨벙), 매번 조금씩 다르게
   if (!under) {
-    sfxNoiseHit(t, { f0: 700 * k, f1: 2600 * k, q: .9, dur: .22, vol: .5, attack: .012 });
-    sfxNoiseHit(t + .04, { type: 'highpass', f0: 4500, f1: 3000, q: .5, dur: .14, vol: .14, attack: .005 });
-    sfxTone(t + .02, { f0: 260 * k, f1: 120, dur: .09, vol: .16 });
+    sfxNoiseHit(t, { f0: 1400 * k, f1: 700 * k, q: .8, dur: .3, vol: .36, attack: .03 });                      // 첨
+    sfxNoiseHit(t + .09, { type: 'lowpass', f0: 1100 * k, f1: 280, q: .6, dur: .5, vol: .5, attack: .05 });    // 벙
+    sfxTone(t + .06, { f0: 180 * k, f1: 90, dur: .2, vol: .1, attack: .02 });                                  // 물 덩어리의 둥근 울림
+    sfxTone(t + .28, { f0: 700 * k, f1: 1050 * k, dur: .06, vol: .03, attack: .01 });                          // 물방울 톡
+    sfxTone(t + .4, { f0: 620 * k, f1: 940 * k, dur: .06, vol: .025, attack: .01 });
   } else {
     sfxNoiseHit(t, { type: 'lowpass', f0: 300, f1: 900 * k, q: .7, dur: .35, vol: .32, attack: .06 });
     sfxTone(t + .1, { f0: 420 * k, f1: 900 * k, dur: .07, vol: .1 });
